@@ -1,0 +1,15871 @@
+// ============================================================
+// THE CREATOR'S BULWARK — APP.JS
+// Complete application logic with mock data & interactivity
+// ============================================================
+
+// ===== STATE =====
+let currentPage = "landing";
+let currentRole = "applicant";
+// Supported RBAC roles: 'superadmin', 'admin', 'reviewer', 'applicant'
+let isLoggedIn = false;
+let sidebarCollapsed = false;
+let selectedLoginRole = "client";
+let currentWizardStep = 1;
+let currentFormType = "";
+let submissionMethod = "online"; // 'online' or 'upload'
+let selectedSubmissionId = null;
+let wizardData = {};
+let notifOpen = false;
+let pendingSignupData = null; // Holds signup data during OTP verification
+let currentParams = {};
+const ROLE_ALIASES = {
+  superadmin: "superadmin",
+  "Admin": "superadmin",
+  admin: "superadmin",
+  Admin: "superadmin",
+  pitbi_admin: "superadmin",
+  "PITBI Admin": "superadmin",
+  reviewer: "reviewer",
+  specialist: "reviewer",
+  evaluator: "reviewer",
+  Evaluator: "reviewer",
+  Reviewer: "reviewer",
+  applicant: "applicant",
+  inventor: "applicant",
+  author: "applicant",
+  creator: "applicant",
+  client: "applicant",
+  Client: "applicant",
+  user: "applicant",
+  User: "applicant",
+};
+
+function normalizeRole(role) {
+  return ROLE_ALIASES[role] || "applicant";
+}
+const mockNotifications = {
+  superadmin: [
+    {
+      id: 201,
+      icon: "fa-circle-plus",
+      color: "#22c55e",
+      title: "New Application Submitted",
+      body: "A new Patent application (PSU-PAT-2026-022) is awaiting initial review.",
+      time: "10 minutes ago",
+      read: false,
+    },
+    {
+      id: 202,
+      icon: "fa-triangle-exclamation",
+      color: "#ef4444",
+      title: "Urgent: Fee Verification",
+      body: "Payment verification is pending for 3 priority applications.",
+      time: "1 hour ago",
+      read: false,
+    },
+    {
+      id: 203,
+      icon: "fa-file-shield",
+      color: "#3b82f6",
+      title: "Audit Log Export Complete",
+      body: "The monthly audit log for March 2026 is ready for download.",
+      time: "5 hours ago",
+      read: true,
+    }
+  ],
+  reviewer: [
+    {
+      id: 101,
+      userId: 3,
+      icon: "fa-clipboard-list",
+      color: "#3b82f6",
+      title: "New Specialist Case",
+      body: "You have been assigned as specialist for PSU-PAT-2026-015.",
+      time: "1 hour ago",
+      read: false,
+    },
+    {
+      id: 102,
+      userId: 3,
+      icon: "fa-clock",
+      color: "#f59e0b",
+      title: "Deadline Approaching",
+      body: "Evaluation for PSU-COP-2026-008 is due in 2 days.",
+      time: "5 hours ago",
+      read: false,
+    },
+    {
+      id: 103,
+      userId: 3,
+      icon: "fa-circle-check",
+      color: "#22c55e",
+      title: "Review Confirmed",
+      body: "Your feedback for PSU-COP-2026-004 has been received by Admin.",
+      time: "Yesterday",
+      read: true,
+    }
+  ],
+  applicant: [
+    {
+      id: 1,
+      icon: "fa-circle-check",
+      color: "#22c55e",
+      title: "PSU-PAT-2026-001 Approved",
+      body: "Your patent application has been certified by the IP Office.",
+      time: "2 hours ago",
+      read: false,
+    },
+    {
+      id: 2,
+      icon: "fa-file-circle-plus",
+      color: "#f59e0b",
+      title: "Documents Requested",
+      body: "Admin Garcia requests additional docs for PSU-COP-2026-002.",
+      time: "Yesterday",
+      read: false,
+    },
+    {
+      id: 3,
+      icon: "fa-triangle-exclamation",
+      color: "#ef4444",
+      title: "Action Required: PSU-COP-2026-014",
+      body: "Missing documents detected for Palawan Biodiversity Database.",
+      time: " Just now",
+      read: false,
+    },
+    {
+      id: 4,
+      icon: "fa-circle-info",
+      color: "#3b82f6",
+      title: "System Maintenance",
+      body: "Scheduled maintenance on April 10, 2026 from 2-4 AM.",
+      time: "3 days ago",
+      read: true,
+    }
+  ]
+};
+
+let announcements = [
+  {
+    id: 1,
+    title: "New IP Filing Guidelines for 2026",
+    content: "The PSU Intellectual Property Office has released updated guidelines for patent and copyright filings. Please review the new templates before submission.",
+    date: "2026-04-10",
+    category: "News",
+    image: "images/psu_logo_main.png"
+  },
+  {
+    id: 2,
+    title: "Innovation Workshop: From Research to Patent",
+    content: "Join our upcoming workshop on April 25th to learn how to transform your research findings into protectable intellectual property.",
+    date: "2026-04-12",
+    category: "Event",
+    image: "images/partner_logo.png"
+  },
+  {
+    id: 3,
+    title: "System Maintenance Notice",
+    content: "The Creator's Bulwark will undergo scheduled maintenance on April 20th, from 2:00 AM to 4:00 AM. Access may be intermittent during this time.",
+    date: "2026-04-13",
+    category: "Alert",
+    image: "images/IPTTO-logo.jpg"
+  }
+];
+
+// ===== MOCK DATA =====
+let submissions = [
+  {
+    id: "PSU-PAT-2026-001",
+    type: "Patent",
+    title: "Bamboo-Based Water Filtration Device",
+    applicant: "Maria Santos",
+    department: "College of Engineering",
+    email: "maria.santos@psu.edu.ph",
+    contact: "09171234567",
+    status: "Approved",
+    date: "2026-01-15",
+    description:
+      "An innovative water filtration system using locally-sourced bamboo charcoal and natural minerals from Palawan.",
+    field: "Environmental Engineering",
+    dateConceived: "2025-08-10",
+  },
+  {
+    id: "PSU-COP-2026-002",
+    type: "Copyright",
+    title: "PSU EcoLearn App",
+    applicant: "Juan dela Cruz",
+    department: "College of Sciences",
+    email: "juan.delacruz@psu.edu.ph",
+    contact: "09181234567",
+    status: "Pending",
+    date: "2026-02-20",
+    description:
+      "A mobile learning application focused on environmental science education for Palawan communities.",
+    workType: "Software Application",
+    dateCreated: "2025-11-05",
+  },
+  {
+    id: "PSU-TM-2026-003",
+    type: "Trademark",
+    title: "AquaGuard Brand Mark",
+    applicant: "Anna Reyes",
+    department: "Research Office",
+    email: "anna.reyes@psu.edu.ph",
+    contact: "09191234567",
+    status: "Under Review",
+    date: "2026-02-28",
+    description:
+      "Brand identity for PSU's marine conservation research initiative.",
+    markType: "Logo & Word",
+    goods: "Research and educational services",
+  },
+  {
+    id: "PSU-PAT-2026-004",
+    type: "Patent",
+    title: "Solar-Powered Rice Dryer",
+    applicant: "Rodel Magtibay",
+    department: "College of Agriculture",
+    email: "rodel.magtibay@psu.edu.ph",
+    contact: "09201234567",
+    status: "Rejected",
+    date: "2026-03-01",
+    description:
+      "A solar-powered mechanical dryer designed for small-scale rice farmers in Palawan.",
+    field: "Agricultural Engineering",
+    dateConceived: "2025-06-15",
+  },
+  {
+    id: "PSU-COP-2026-005",
+    type: "Copyright",
+    title: "Heritage Palawan Cookbook",
+    applicant: "Liza Manalo",
+    department: "College of Arts",
+    email: "liza.manalo@psu.edu.ph",
+    contact: "09211234567",
+    status: "Approved",
+    date: "2026-01-10",
+    description:
+      "A comprehensive cookbook documenting traditional Palawan recipes and culinary heritage.",
+    workType: "Literary Work",
+    dateCreated: "2025-09-20",
+  },
+  {
+    id: "PSU-TM-2026-006",
+    type: "Trademark",
+    title: "Palawan Honey Brand",
+    applicant: "Dr. Elena Flores",
+    department: "College of Agriculture",
+    email: "elena.flores@psu.edu.ph",
+    contact: "09221234567",
+    status: "Pending",
+    date: "2026-03-10",
+    description:
+      "Brand registration for organic honey products from PSU apiaries.",
+    markType: "Word",
+    goods: "Food products and agricultural goods",
+  },
+  {
+    id: "PSU-DFT-2026-007",
+    type: "Patent",
+    title: "Low-Cost Hydroponic Monitoring System",
+    applicant: "Dr. Elena Vance",
+    department: "External Partner",
+    email: "elena.vance@globalresearch.org",
+    status: "Draft",
+    date: "2026-04-15",
+    description: "Initial draft for a sensors-based monitoring system for urban gardening.",
+  },
+  {
+    id: "PSU-DFT-2026-008",
+    type: "Trademark",
+    title: "Palawan Pearl Brand Identity",
+    applicant: "Dr. Elena Vance",
+    department: "External Partner",
+    email: "elena.vance@globalresearch.org",
+    status: "Draft",
+    date: "2026-04-18",
+    description: "Branding materials draft for the local pearl export initiative.",
+  },
+  {
+    id: "PSU-COP-2026-007",
+    type: "Copyright",
+    title: "MarineTrack Research Software",
+    applicant: "Dr. Ricardo Aquino",
+    department: "College of Sciences",
+    email: "ricardo.aquino@psu.edu.ph",
+    contact: "09231234567",
+    status: "Under Review",
+    date: "2026-03-15",
+    description:
+      "Marine biodiversity tracking and data analysis software for underwater research.",
+    workType: "Software Application",
+    dateCreated: "2025-12-01",
+  },
+  {
+    id: "PSU-PAT-2026-008",
+    type: "Patent",
+    title: "Coconut Shell Activated Carbon Filter",
+    applicant: "Prof. Carlos Reyes",
+    department: "College of Engineering",
+    email: "carlos.reyes@psu.edu.ph",
+    contact: "09241234567",
+    status: "Pending",
+    date: "2026-03-20",
+    description:
+      "Advanced activated carbon filter using coconut shell waste for industrial water purification.",
+    field: "Chemical Engineering",
+    dateConceived: "2025-10-25",
+  },
+  {
+    id: "PSU-UM-2026-009",
+    type: "Utility Model",
+    title: "Compact Folding Hand Tractor",
+    applicant: "Engr. Leo Hernandez",
+    department: "College of Agriculture",
+    email: "leo.hernandez@psu.edu.ph",
+    contact: "09251234567",
+    status: "Under Review",
+    date: "2026-03-25",
+    description:
+      "A foldable hand tractor designed for easier transport in small-scale Palawan farms.",
+
+    contact: "09261234567",
+    status: "Approved",
+    date: "2026-03-30",
+    description:
+      "A modular furniture system inspired by tectonic formations and traditional Palawan weaving patterns.",
+    field: "Product Design",
+  },
+  {
+    id: "EXT-PAT-2026-011",
+    type: "Patent",
+    title: "Zero-Emission Seaweed Processor",
+    applicant: "Dr. Elena Vance",
+    department: "External Research Partner",
+    email: "elena.vance@globalresearch.org",
+    contact: "09995551234",
+    status: "Under Review",
+    date: "2026-04-05",
+    description:
+      "A specialized mechanical processor for extracting agar from seaweed with zero waste discharge, developed in collaboration with PSU marine labs.",
+    field: "Marine Tech",
+    dateConceived: "2026-01-12",
+  },
+  {
+    id: "EXT-PAT-2026-012",
+    type: "Patent",
+    title: "Hybrid Solar-Wind Micro-Grid",
+    applicant: "Dr. Elena Vance",
+    department: "External Research Partner",
+    email: "elena.vance@globalresearch.org",
+    contact: "09995551234",
+    status: "Pending",
+    date: "2026-04-10",
+    description: "A small-scale energy solution for remote island communities in Palawan.",
+    field: "Energy",
+  },
+  {
+    id: "EXT-TM-2026-013",
+    type: "Trademark",
+    title: "Global Eco-Marine Logo",
+    applicant: "Dr. Elena Vance",
+    department: "External Research Partner",
+    email: "elena.vance@globalresearch.org",
+    contact: "09995551234",
+    status: "Approved",
+    date: "2026-03-25",
+    description: "Certification mark for seaweed-based bioplastics.",
+  },
+  {
+    id: "EXT-COP-2026-014",
+    type: "Copyright",
+    title: "Indigenous Palawan Knowledge Systems",
+    applicant: "Dr. Elena Vance",
+    department: "External Research Partner",
+    email: "elena.vance@globalresearch.org",
+    contact: "09995551234",
+    status: "Rejected",
+    date: "2026-03-15",
+    description: "A collaborative paper on preserving indigenous agricultural practices.",
+  },
+  {
+    id: "EXT-PAT-2026-015",
+    type: "Patent",
+    title: "Portable Mangrove Desalination Kit",
+    applicant: "Dr. Elena Vance",
+    department: "External Research Partner",
+    email: "elena.vance@globalresearch.org",
+    contact: "09995551234",
+    status: "Awaiting Documents",
+    date: "2026-04-12",
+    description: "A bio-mimetic kit for purifying water using mangrove properties.",
+    field: "Bio-Tech",
+  },
+  {
+    id: "PSU-ID-2026-010",
+    type: "Industrial Design",
+    title: "Tectonic Wave Furniture",
+    applicant: "Alice Torres",
+    department: "College of Arts",
+    email: "alice.torres@psu.edu.ph",
+    contact: "09261234567",
+    status: "Awaiting Documents",
+    date: "2026-03-28",
+    description:
+      "Modern modular furniture inspired by Palawan coastline structures.",
+    designType: "Furniture Design",
+  },
+  {
+    id: "PSU-PAT-2026-011",
+    type: "Patent",
+    title: "Solar-Powered Hydroponic System",
+    applicant: "Juan dela Cruz",
+    department: "College of Sciences",
+    email: "juan.delacruz@psu.edu.ph",
+    contact: "09181234567",
+    status: "Under Review",
+    date: "2026-04-05",
+    description:
+      "An automated hydroponic system optimized for urban farming in tropical climates using renewable energy.",
+    field: "Agriculture Technology",
+  },
+  {
+    id: "PSU-UM-2026-012",
+    type: "Utility Model",
+    title: "Modular Eco-Stove",
+    applicant: "Juan dela Cruz",
+    department: "College of Sciences",
+    email: "juan.delacruz@psu.edu.ph",
+    contact: "09181234567",
+    status: "Pending",
+    date: "2026-04-10",
+    description:
+      "A high-efficiency biomass stove with modular parts for easy maintenance and cleaner combustion.",
+    field: "Renewable Energy",
+  },
+  {
+    id: "PSU-TM-2026-013",
+    type: "Trademark",
+    title: "GreenGrowth Organic Fertilizer",
+    applicant: "Juan dela Cruz",
+    department: "College of Sciences",
+    email: "juan.delacruz@psu.edu.ph",
+    contact: "09181234567",
+    status: "Approved",
+    date: "2026-03-25",
+    description:
+      "Commercial brand for a sustainable organic fertilizer derived from local market waste.",
+    markType: "Logo & Word",
+  },
+  {
+    id: "PSU-COP-2026-014",
+    type: "Copyright",
+    title: "Palawan Biodiversity Database",
+    applicant: "Juan dela Cruz",
+    department: "College of Sciences",
+    email: "juan.delacruz@psu.edu.ph",
+    contact: "09181234567",
+    status: "Awaiting Documents",
+    date: "2026-04-12",
+    description:
+      "A comprehensive digital catalog of flora and fauna endemic to the Palawan region.",
+    workType: "Database/Software",
+  },
+];
+
+const marketplaceItems = [
+  {
+    id: 1,
+    title: "Detector for Illicit Connections of Television Signals",
+    fullTitle: "DETECTOR FOR ILLICIT CONNECTIONS OF TELEVISION SIGNALS",
+    type: "Patent",
+    inventor: "Engr. J. Santos",
+    college: "College of Engineering",
+    description:
+      "Advanced system for identifying and tracking unauthorized television signal connections natively within distributed networks.",
+    longDescription:
+      "A wireless tool that can generate signal to Cable Television (CATV) distribution lines to detect or check if there are illegal cable connections.",
+    features: [
+      'The Republic Act 10515, also known as the "Anti-Cable Television and Cable Internet Tapping Act of 2013", stipulates that it is unlawful to intercept or receive signals without the authority of the concerned CATV Service Provider.',
+      "Many offenders are still uncaught even if the law is already in place. Illegal tapping of CATV signal in the main distribution line is the most common method used by CATV thefts.",
+      "Tracing illicit connections becomes very difficult for authorized technicians, especially when the cable connections are hidden. This tool automates the detection process.",
+    ],
+    businessPotential:
+      "Illegal connections on CATV lines are rampant in the Philippines. One of the drawbacks is revenue loss to cable companies. The approximate amount of annual revenue loss is about 7 billion pesos or even more. This device helps cable companies penetrate the digital signal and stop violators.",
+    contactPerson: "Engr. Aldrex Aviso",
+    contactEmail: "aldrex.aviso@ipophil.gov.ph",
+    year: 2026,
+    icon: "fa-solid fa-satellite-dish",
+    image: "images/solar_rice_dryer.png",
+  },
+  {
+    id: 2,
+    title: "Virtual Nutritionist Program Simulator",
+    fullTitle: "VIRTUAL NUTRITIONIST PROGRAM SIMULATOR (VIRTUAL NUTRI)",
+    type: "Patent",
+    inventor: "Dr. A. Reyes",
+    college: "College of Sciences",
+    description:
+      "Integrating a virtual nutritionist program to enhance automated body profiling and personalized diet mappings using AI.",
+    longDescription:
+      "An AI-driven simulation platform designed to provide real-time nutritional analysis and personalized dietary recommendations based on individual health metrics.",
+    features: [
+      "Automated Body Mass Index (BMI) profiling with predictive analysis.",
+      "Integration with local food databases for culturally relevant diet mapping.",
+      "Real-time adjustment of nutritional intake based on biometric feedback.",
+    ],
+    businessPotential:
+      "High demand in the health and wellness sector, particularly for remote patient monitoring and personalized fitness coaching. The system can be licensed to clinics and gym chains.",
+    contactPerson: "Dr. Angela Reyes",
+    contactEmail: "angela.reyes@psu.edu.ph",
+    year: 2025,
+    icon: "fa-solid fa-laptop-medical",
+    image: "images/ecolearn_app.png",
+  },
+  {
+    id: 3,
+    title: "Malunggay Lumpia Wrapper",
+    fullTitle: "Moringa Oleifera (MALUNGGAY) INFUSED LUMPIA WRAPPER",
+    type: "Utility Model",
+    inventor: "Prof. L. Manalo",
+    college: "College of Arts",
+    description:
+      "A utility model concerning the formulation and optimal mass production of nutritious lumpia wrappers infused with Moringa oleifera.",
+    longDescription:
+      "A revolutionary food product that incorporates the nutritional benefits of Malunggay into a standard Filipino staple (Lumpia wrapper), enhancing vitamins and minerals without compromising texture.",
+    features: [
+      "High in Vitamin A and C due to concentrated moringa infusion.",
+      "Optimized shelf-life through natural preservation techniques.",
+      "Superior elasticity and strength compared to traditional flour wrappers.",
+    ],
+    businessPotential:
+      "Targeting the healthy food market, which is seeing exponential growth in the Philippines. Can be packaged for both retail consumers and wholesale food establishments.",
+    contactPerson: "Prof. Luisa Manalo",
+    contactEmail: "luisa.manalo@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-leaf",
+    image: "images/palawan_cookbook.png",
+  },
+  {
+    id: 4,
+    title: "Fish Eye Image-Based Formalin Detection",
+    fullTitle: "RAPID SCAN: OPTIC-BASED FORMALIN DETECTION IN FRESH FISH",
+    type: "Utility Model",
+    inventor: "Engr. M. Chua",
+    college: "College of Engineering",
+    description:
+      "A rapid hardware-software mechanism to detect formalin contamination in fresh fish strictly utilizing optic scanning of the fish eye.",
+    longDescription:
+      "A portable handheld device that uses advanced imaging to detect changes in the crystalline lens of the fish eye associated with formalin preservation.",
+    features: [
+      "Non-destructive testing — no need to slice or damage the sample.",
+      "Instant result displaying Safe/Warning levels on a digital screen.",
+      "Calibration for multiple fish species common in local wet markets.",
+    ],
+    businessPotential:
+      "Essential for food safety inspectors and smart market consumers. Prevents the consumption of toxic chemicals in the fish supply chain.",
+    contactPerson: "Engr. Michael Chua",
+    contactEmail: "michael.chua@psu.edu.ph",
+    year: 2025,
+    icon: "fa-solid fa-fish",
+    image: "images/bamboo_filtration.png",
+  },
+  {
+    id: 5,
+    title: "Market Bagpack",
+    fullTitle: "ERGONOMIC CONVERTIBLE PACK FOR MARKET VENDORS",
+    type: "Industrial Design",
+    inventor: "R. Magtibay",
+    college: "College of Arts",
+    description:
+      "An ergonomic and convertible aesthetic design for a multipurpose backpack tailored specifically for local market vendors.",
+    longDescription:
+      "A modular bag system that converts from a heavy-duty backpack to a display stall or a lightweight hauler, optimized for the ergonomic needs of itinerant vendors.",
+    features: [
+      "Waterproof high-denier fabric resistant to wet-market environments.",
+      "Hidden compartments for secure cash handling and receipts.",
+      "Load-balancing straps that reduce spinal fatigue during 8-hour shifts.",
+    ],
+    businessPotential:
+      "Can be manufactured as part of Livelihood development projects or sold directly to the large population of informal and formal vendors across Palawan.",
+    contactPerson: "Mr. Roberto Magtibay",
+    contactEmail: "roberto.magtibay@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-bag-shopping",
+    image: "images/palawan_honey.png",
+  },
+  {
+    id: 6,
+    title: "Inflatable Outdoor Bed",
+    fullTitle: "RAPID-DEPLOYMENT AERODYNAMIC LOUGE BED",
+    type: "Industrial Design",
+    inventor: "A. Torres",
+    college: "College of Engineering",
+    description:
+      "A distinct, visually appealing structural layout for an ultra-durable and rapidly deploying inflatable outdoor bed.",
+    longDescription:
+      "An innovative outdoor furniture piece that uses ambient air pressure to inflate in under 30 seconds, designed for extreme durability in forest and beach conditions.",
+    features: [
+      "Ultra-lightweight ripstop nylon (same as parachute fabric).",
+      "Dual locking mechanisms to prevent air leakage over night.",
+      "Unique ergonomic curve that supports lumbar and neck regions.",
+    ],
+    businessPotential:
+      "High potential in the tourism and camping industry, particularly for eco-adventure tour operators in Palawan.",
+    contactPerson: "Ms. Andrea Torres",
+    contactEmail: "andrea.torres@psu.edu.ph",
+    year: 2025,
+    icon: "fa-solid fa-bed",
+    image: "images/solar_rice_dryer.png",
+  },
+  {
+    id: 7,
+    title: "SARGATEK. Building Life.",
+    fullTitle: "SARGATEK CORPORATE BRANDING IDENTITY",
+    type: "Trademark",
+    inventor: "Dr. P. Cruz",
+    college: "College of Agriculture",
+    description:
+      "Official word-mark and brand logo registration for the Sargatek agricultural engineering cooperative.",
+    longDescription:
+      "Comprehensive visual identity system for Sargatek, focusing on its core mission of integrating sustainable agricultural engineering with modern construction.",
+    features: [
+      "Distinctive shield-and-stalk logo symbolizing growth and protection.",
+      "Custom color palette (Navy/Silver) designed for corporate authority.",
+      "Specific usage guidelines for both digital and print media.",
+    ],
+    businessPotential:
+      "The trademark protects the intellectual capital of the cooperative, ensuring market differentiation as it expands its services across Mimaropa region.",
+    contactPerson: "Dr. Pedro Cruz",
+    contactEmail: "pedro.cruz@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-stamp",
+    image: "images/partner_logo.png",
+  },
+  {
+    id: 8,
+    title: "ISUY FUDZ",
+    fullTitle: "ISUY FUDZ HEALTH AND SUPPLEMENT BRAND",
+    type: "Trademark",
+    inventor: "M. Santos",
+    college: "College of Sciences",
+    description:
+      "Distinct stylized design and brand identifier for locally produced food supplements under the ISUY framework.",
+    longDescription:
+      "A health-focused trademark that emphasizes the ethnic roots and natural sources of its supplement products.",
+    features: [
+      "Organic leaf iconography integrated into traditional tribal patterns.",
+      "Dynamic brand identifier usable across multiple packaging formats.",
+      "Phonetically unique name designed for easy brand recall.",
+    ],
+    businessPotential:
+      "Protects the integrity of PSU-developed food supplements, allowing for commercial expansion and franchising without the risk of imitation.",
+    contactPerson: "Mr. Mario Santos",
+    contactEmail: "mario.santos@psu.edu.ph",
+    year: 2025,
+    icon: "fa-solid fa-tag",
+    image: "images/palawan_honey.png",
+  },
+  {
+    id: 9,
+    title: "Legal Office Procedures Manual",
+    fullTitle: "PSU LEGAL OFFICE ADMINISTRATIVE PROCEDURES MANUAL",
+    type: "Copyright",
+    inventor: "Atty. J. dela Cruz",
+    college: "College of Arts",
+    description:
+      "A comprehensive literary work outlining modernized legal office administrative procedures for academic institutions.",
+    longDescription:
+      "A formalized written manual that serves as the definitive guide for legal administration within Palawan State University.",
+    features: [
+      "Standardized document templates and workflow diagrams.",
+      "Compliance frameworks for both institutional and national legal mandates.",
+      "Case management protocols optimized for state university settings.",
+    ],
+    businessPotential:
+      "Can be licensed to other State Universities and Colleges (SUCs) as a best-practice template for legal office management.",
+    contactPerson: "Atty. Jose dela Cruz",
+    contactEmail: "jose.delacruz@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-scale-balanced",
+    image: "images/palawan_cookbook.png",
+  },
+  {
+    id: 10,
+    title: "Automated iPARC Software",
+    fullTitle: "iPARC: INTEGRATED PERMIT AND REGISTRATION CLEARANCE SYSTEM",
+    type: "Copyright",
+    inventor: "IT Department",
+    college: "College of Sciences",
+    description:
+      "Software code and system architecture blueprint for Information, Permit, Application, Registration, and Clearance framework.",
+    longDescription:
+      "A complex software solution that automates the entire lifecycle of student and faculty clearances and permit applications.",
+    features: [
+      "Encrypted digital signatures for multi-level approval cascading.",
+      "Automated conflict checking for prerequisite document verification.",
+      "Real-time status tracking for applicants via SMS and Email.",
+    ],
+    businessPotential:
+      "Massive opportunity for Saas implementation within local government units and other higher education institutions looking to digitize their clearance workflows.",
+    contactPerson: "ICT Department Head",
+    contactEmail: "ict@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-computer",
+    image: "images/marinetrack_software.png",
+  },
+  {
+    id: 11,
+    title: "Smart Irrigation Controller",
+    fullTitle:
+      "IOT-BASED ADAPTIVE SMART IRRIGATION CONTROLLER FOR SMALL-SCALE FARMS",
+    type: "Patent",
+    inventor: "Engr. R. Villanueva",
+    college: "College of Agriculture",
+    description:
+      "An IoT-based irrigation controller that automatically adjusts watering schedules based on real-time soil moisture and weather data.",
+    longDescription:
+      "A low-cost, solar-powered smart irrigation system designed for small-scale Filipino farms. It reads soil moisture levels and cross-references live weather data to deliver precise water quantities, eliminating over-irrigation and drought stress.",
+    features: [
+      "Real-time soil moisture sensing using capacitive sensor arrays.",
+      "Integration with local weather API for proactive scheduling adjustments.",
+      "Remote control via SMS command for areas without internet connectivity.",
+      "Solar-powered with 72-hour battery backup for uninterrupted operation.",
+    ],
+    businessPotential:
+      "Targets the 5+ million small-scale farmers in the Philippines facing water scarcity. The device can reduce water usage by up to 40% while improving crop yields. High licensing potential with agricultural cooperatives and LGUs.",
+    contactPerson: "Engr. Rodel Villanueva",
+    contactEmail: "rodel.villanueva@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-seedling",
+    image: "images/solar_rice_dryer.png",
+  },
+  {
+    id: 12,
+    title: "Biometric Student Attendance System",
+    fullTitle: "MULTI-MODAL BIOMETRIC STUDENT ATTENDANCE AND MONITORING SYSTEM",
+    type: "Patent",
+    inventor: "Dr. C. Bonifacio",
+    college: "College of Sciences",
+    description:
+      "A multi-modal biometric system combining fingerprint and face recognition to automate student attendance in academic institutions.",
+    longDescription:
+      "Eliminates manual attendance sheets by using dual-factor biometric verification. The system flags habitual absences, generates automated reports, and integrates with student information systems.",
+    features: [
+      "Dual-mode verification: fingerprint + face recognition for high accuracy.",
+      "Automatic generation of attendance reports and parent notifications.",
+      "Offline mode capability — syncs to cloud when connection is restored.",
+      "Integration-ready with existing Student Information Systems (SIS).",
+    ],
+    businessPotential:
+      "With over 2,000 higher education institutions in the Philippines, the licensing market is substantial. Can be expanded to government offices and corporate HR systems.",
+    contactPerson: "Dr. Cynthia Bonifacio",
+    contactEmail: "cynthia.bonifacio@psu.edu.ph",
+    year: 2025,
+    icon: "fa-solid fa-fingerprint",
+    image: "images/marinetrack_software.png",
+  },
+  {
+    id: 13,
+    title: "Banana Peel Organic Fertilizer",
+    fullTitle:
+      "FORMULATION OF HIGH-POTASSIUM ORGANIC FERTILIZER FROM BANANA PEEL EXTRACT",
+    type: "Utility Model",
+    inventor: "Prof. G. Aquino",
+    college: "College of Agriculture",
+    description:
+      "A sustainable fertilizer formulation derived from banana peel extract, rich in potassium and micro-nutrients for vegetable crops.",
+    longDescription:
+      "A zero-waste innovation that converts banana peel — a common agricultural by-product — into a high-potassium liquid fertilizer proven to enhance vegetable growth and fruit quality.",
+    features: [
+      "Natural potassium concentration 3x higher than conventional fertilizers.",
+      "Fully biodegradable with no chemical additives or preservatives.",
+      "Cold-press extraction process operable at barangay level.",
+      "Shelf-stable for up to 6 months without refrigeration.",
+    ],
+    businessPotential:
+      "With Philippines producing over 9 million metric tons of bananas annually, the waste conversion opportunity is massive. Attractive to organic farming communities and sustainable agriculture NGOs.",
+    contactPerson: "Prof. Gloria Aquino",
+    contactEmail: "gloria.aquino@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-flask",
+    image: "images/bamboo_filtration.png",
+  },
+  {
+    id: 14,
+    title: "Portable Solar Cooker Design",
+    fullTitle: "PARABOLIC CONCENTRATOR PORTABLE SOLAR COOKING SYSTEM",
+    type: "Utility Model",
+    inventor: "Engr. A. de Guzman",
+    college: "College of Engineering",
+    description:
+      "A foldable, high-efficiency parabolic solar cooker designed for community use in off-grid areas, capable of reaching cooking temperatures in 15 minutes.",
+    longDescription:
+      "Uses a parabolic mirror array to concentrate solar energy into a single focal point, achieving temperatures of 250°C sufficient for boiling, frying, and steaming — with zero fuel cost.",
+    features: [
+      "Foldable design packable into a 60cm x 40cm bag for portability.",
+      "Aluminum composite reflectors with 92% solar reflectivity.",
+      "Adjustable focal arm accommodating pots from 1L to 5L capacity.",
+      "Reaches boiling point (100°C) in under 20 minutes on clear days.",
+    ],
+    businessPotential:
+      "Addresses energy poverty for the estimated 15 million Filipinos without stable electricity. Strong demand from disaster relief agencies such as NDRRMC and international NGOs.",
+    contactPerson: "Engr. Antonio de Guzman",
+    contactEmail: "antonio.deguzman@psu.edu.ph",
+    year: 2025,
+    icon: "fa-solid fa-sun",
+    image: "images/solar_rice_dryer.png",
+  },
+  {
+    id: 15,
+    title: "Multipurpose Modular Furniture",
+    fullTitle: "SNAP-LOCK MODULAR FURNITURE SYSTEM FOR SMALL-SPACE LIVING",
+    type: "Industrial Design",
+    inventor: "Des. M. Soriano",
+    college: "College of Arts",
+    description:
+      "A snap-lock modular furniture system that transforms from a study desk to a dining table and shelving unit without any tools.",
+    longDescription:
+      "Designed for the modern urban micro-apartment, this furniture system uses an innovative dovetail snap-lock mechanism allowing reconfiguration in under 2 minutes. Crafted from sustainably sourced bamboo composite panels.",
+    features: [
+      "Tool-free assembly and disassembly using precision snap-lock joints.",
+      "Bamboo composite panels — 40% lighter than wood, 3x stronger.",
+      "Converts between 5 configurations: desk, table, shelving, bed frame, and storage unit.",
+      "Flat-pack shipping reduces logistics cost by 60%.",
+    ],
+    businessPotential:
+      "The Philippine urban furniture market is valued at ₱12 billion. Targets the growing Metro Manila condo and dormitory segment. Highly attractive for e-commerce platforms and IKEA-style local retailers.",
+    contactPerson: "Des. Maria Soriano",
+    contactEmail: "maria.soriano@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-couch",
+    image: "images/palawan_honey.png",
+  },
+  {
+    id: 16,
+    title: "Eco-Coconut Husk Packaging",
+    fullTitle:
+      "BIODEGRADABLE PACKAGING MATERIAL FROM COMPRESSED COCONUT HUSK FIBER",
+    type: "Industrial Design",
+    inventor: "Engr. L. Bautista",
+    college: "College of Sciences",
+    description:
+      "Sustainable packaging panels made from compressed coconut coir fiber — a fully biodegradable, water-resistant alternative to single-use plastic.",
+    longDescription:
+      "A heat-compressed molding process transforms raw coconut husk fiber into rigid, water-resistant packaging shells comparable in durability to conventional foam packaging.",
+    features: [
+      "Fully biodegradable in 90 days under standard composting conditions.",
+      "Water-resistant coating from natural coconut wax — no plastic additives.",
+      "Customizable mold shapes fitting product dimensions from 5cm to 60cm.",
+      "Production waste is zero — all fiber off-cuts are reprocessed.",
+    ],
+    businessPotential:
+      "Growing regulatory pressure against single-use plastics creates a massive market opening. The Philippines produces 15 billion coconuts per year — raw materials are abundantly available and cheap.",
+    contactPerson: "Engr. Lourdes Bautista",
+    contactEmail: "lourdes.bautista@psu.edu.ph",
+    year: 2025,
+    icon: "fa-solid fa-box",
+    image: "images/bamboo_filtration.png",
+  },
+  {
+    id: 17,
+    title: "PALAWAN PRIDE Brand Identity",
+    fullTitle: "PALAWAN PRIDE — REGIONAL EXCELLENCE BRAND AND TRADEMARK",
+    type: "Trademark",
+    inventor: "PSU Design Team",
+    college: "College of Arts",
+    description:
+      "A registered regional brand identity promoting authentic Palawan-made products and services to domestic and international markets.",
+    longDescription:
+      "A comprehensive brand system including wordmark, logo, color palette, and usage guidelines designed to certify and promote authentic products from Palawan province.",
+    features: [
+      "Stylized eagle motif referencing the Philippine Eagle — a Palawan icon.",
+      "Bilingual brand name (English/Filipino) for broader market appeal.",
+      "Usage guidelines covering product labels, tourism signage, and digital media.",
+      "Certification program for authentic Palawan product producers.",
+    ],
+    businessPotential:
+      'Protects the "Made in Palawan" brand value for a growing market of eco-tourists, organic consumers, and premium product buyers. Applicable to honey, coconut oil, cashew, seafood, and handicraft sectors.',
+    contactPerson: "PSU IP Office",
+    contactEmail: "ipoffice@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-star",
+    image: "images/partner_logo.png",
+  },
+  {
+    id: 18,
+    title: "AGRI-SMART PSU Logo",
+    fullTitle: "AGRI-SMART PSU — SMART AGRICULTURE DIVISION BRAND MARK",
+    type: "Trademark",
+    inventor: "ICT & Agriculture Dept.",
+    college: "College of Agriculture",
+    description:
+      "Brand identity and trademark registration for PSU's Smart Agriculture innovation division, representing the convergence of technology and farming.",
+    longDescription:
+      "A modern brand mark combining circuit-board imagery with agricultural leaf elements, symbolizing the fusion of digital technology and sustainable farming that defines PSU's AgriTech research cluster.",
+    features: [
+      "Geometric leaf-circuit hybrid logo for instant recognition.",
+      "Registered in English and Filipino variants for dual-market use.",
+      "Color system: Emerald Green (agriculture) + Electric Blue (technology).",
+      "Protected across 20 product and service classes under IPOPHL.",
+    ],
+    businessPotential:
+      "Centralizes PSU's AgriTech branding under a single, protected identity. Enhances credibility for grant applications, industry partnerships, and technology licensing deals.",
+    contactPerson: "AgriSmart Division",
+    contactEmail: "agrismart@psu.edu.ph",
+    year: 2025,
+    icon: "fa-solid fa-tractor",
+    image: "images/partner_logo.png",
+  },
+  {
+    id: 19,
+    title: "Marine Biodiversity Field Guide",
+    fullTitle:
+      "GUIDE TO THE MARINE BIODIVERSITY OF PALAWAN: AN ILLUSTRATED FIELD REFERENCE",
+    type: "Copyright",
+    inventor: "Dr. F. Reyes & Team",
+    college: "College of Sciences",
+    description:
+      "A comprehensive, illustrated field guide documenting over 400 marine species found in the waters of Palawan, authored by PSU marine biologists.",
+    longDescription:
+      "A rigorously peer-reviewed and beautifully illustrated reference guide for marine researchers, dive guides, conservationists, and ecotourists. Covers species identification, habitat notes, conservation status, and local ecological significance.",
+    features: [
+      "Full-colour scientific illustrations of 420+ documented marine species.",
+      "Dive-friendly waterproof laminated quickguide companion booklet.",
+      "QR codes linking each entry to live taxonomic databases and video footage.",
+      "Contributions from 12 PSU marine biologist authors.",
+    ],
+    businessPotential:
+      "High demand from ecotourism operators, DOST-funded conservation programs, and international research institutions studying Coral Triangle biodiversity. Digital e-book edition expandable for global academic licensing.",
+    contactPerson: "Dr. Fatima Reyes",
+    contactEmail: "fatima.reyes@psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-book-open",
+    image: "images/marinetrack_software.png",
+  },
+  {
+    id: 20,
+    title: "Automated Faculty Workload Planner",
+    fullTitle:
+      "INTELLILOAD: AUTOMATED FACULTY WORKLOAD COMPUTATION AND SCHEDULING SYSTEM",
+    type: "Copyright",
+    inventor: "BSIT Capstone Group 2025",
+    college: "College of Sciences",
+    description:
+      "An intelligent software system that automates faculty workload computation, scheduling conflict detection, and academic calendar generation.",
+    longDescription:
+      "Replaces spreadsheet-based workload computation with a rules-based engine that automatically calculates teaching units, administrative loads, and research credits per faculty member — producing instant DepEd/CHED-compliant workload reports.",
+    features: [
+      "Automatic conflict detection across 50+ concurrent class schedules.",
+      "CHED-memorandum-compliant workload computation engine.",
+      "Drag-and-drop schedule builder with real-time load indicators.",
+      "Export to PDF, Excel, and CSV for official submission.",
+    ],
+    businessPotential:
+      "Applicable to all 130+ State Universities and Colleges (SUCs) in the Philippines running manual workload systems. Clear SaaS subscription model with annual billing to registrar and HR offices.",
+    contactPerson: "Capstone Adviser",
+    contactEmail: "capstone@psu.edu.ph",
+    year: 2025,
+    icon: "fa-solid fa-calendar-check",
+    image: "images/ecolearn_app.png",
+  },
+  {
+    id: 21,
+    title: "Zero-Emission Seaweed Processor",
+    fullTitle: "ZERO-EMISSION SEAWEED PROCESSOR WITH INTEGRATED SOLAR THERMAL DRYING",
+    type: "Patent",
+    inventor: "Engr. Elena Vance",
+    college: "College of Engineering",
+    description: "A sustainable seaweed processing system powered by solar thermal energy, eliminating carbon emissions in coastal farming.",
+    longDescription: "This innovation provides a complete, off-grid solution for seaweed farmers to process their harvests. It integrates high-efficiency solar thermal collectors with a closed-loop processing chamber that maintains optimal temperature and humidity, ensuring high-quality output while removing the need for burning biomass or using fossil fuels.",
+    features: [
+      "Zero-carbon footprint during the entire processing cycle.",
+      "Smart moisture sensors for automated quality control.",
+      "Modular design easily deployable in remote coastal settings."
+    ],
+    businessPotential: "Highly valuable for the global sustainable aquaculture market. Licensing opportunities with NGOs and government agricultural agencies focused on green energy transitions.",
+    contactPerson: "Dr. Gordon Freeman",
+    contactEmail: "g.freeman@tcb.psu.edu.ph",
+    year: 2026,
+    icon: "fa-solid fa-wind",
+    image: "images/solar_rice_dryer.png",
+  },
+];
+
+let systemUsers = [
+  {
+    id: 0,
+    name: "Dr. Elena Vance",
+    email: "elena.vance@globalresearch.org",
+    role: "applicant",
+    dept: "External Partner",
+    status: "Active",
+    dateCreated: "2026-04-05",
+  },
+  {
+    id: 1,
+    name: "Engr. Super User",
+    email: "superadmin@psu.edu.ph",
+    role: "superadmin",
+    dept: "IT Office",
+    status: "Active",
+    dateCreated: "2025-06-01",
+  },
+  {
+    id: 2,
+    name: "Dir. Garcia",
+    email: "director.garcia@psu.edu.ph",
+    role: "superadmin",
+    dept: "IP Office",
+    status: "Active",
+    dateCreated: "2025-07-15",
+  },
+  {
+    id: 3,
+    name: "Engr. Miguel Tan",
+    email: "miguel.tan@psu.edu.ph",
+    role: "reviewer",
+    dept: "Specialist Pool",
+    status: "Active",
+    dateCreated: "2025-08-01",
+  },
+  {
+    id: 4,
+    name: "Dr. Celeste Navarro",
+    email: "celeste.navarro@psu.edu.ph",
+    role: "reviewer",
+    dept: "Specialist Pool",
+    status: "Active",
+    dateCreated: "2025-08-14",
+  },
+  {
+    id: 5,
+    name: "Atty. Ramon Lopez",
+    email: "ramon.lopez@psu.edu.ph",
+    role: "reviewer",
+    dept: "Specialist Pool",
+    status: "Active",
+    dateCreated: "2025-09-02",
+  },
+  {
+    id: 9,
+    name: "Juan dela Cruz",
+    email: "juan.delacruz@psu.edu.ph",
+    role: "applicant",
+    dept: "College of Sciences",
+    status: "Active",
+    dateCreated: "2025-12-01",
+  },
+  {
+    id: 8,
+    name: "Maria Santos",
+    email: "maria.santos@psu.edu.ph",
+    role: "applicant",
+    dept: "College of Engineering",
+    status: "Active",
+    dateCreated: "2025-11-20",
+  },
+  {
+    id: 10,
+    name: "Anna Reyes",
+    email: "anna.reyes@psu.edu.ph",
+    role: "applicant",
+    dept: "Research Office",
+    status: "Active",
+    dateCreated: "2025-12-05",
+  },
+];
+
+const auditLogs = [
+  {
+    timestamp: "2026-03-27 14:32",
+    accountName: "Dir. Garcia",
+    action: "Approved",
+    record: "PSU-PAT-2026-001",
+    module: "Patent",
+    details: "Approved Bamboo-Based Water Filtration Device for final filing.",
+  },
+  {
+    timestamp: "2026-03-27 13:15",
+    accountName: "Maria Santos",
+    action: "Submitted",
+    record: "PSU-PAT-2026-001",
+    module: "Patent",
+    details: "Submitted a new patent application for intake review.",
+  },
+  {
+    timestamp: "2026-03-26 16:45",
+    accountName: "Engr. Miguel Tan",
+    action: "Updated Review",
+    record: "PSU-TM-2026-003",
+    module: "Trademark",
+    details: "Marked the case as Under Review after specialist completeness checking.",
+  },
+  {
+    timestamp: "2026-03-26 10:20",
+    accountName: "Juan dela Cruz",
+    action: "Submitted",
+    record: "PSU-COP-2026-002",
+    module: "Copyright",
+    details: "Submitted a copyright registration packet.",
+  },
+  {
+    timestamp: "2026-03-25 09:00",
+    accountName: "Dir. Garcia",
+    action: "Rejected",
+    record: "PSU-PAT-2026-004",
+    module: "Patent",
+    details: "Rejected the filing due to insufficient documentation.",
+  },
+  {
+    timestamp: "2026-03-24 15:30",
+    accountName: "Anna Reyes",
+    action: "Submitted",
+    record: "PSU-TM-2026-006",
+    module: "Trademark",
+    details: "Submitted a trademark application for intake review.",
+  },
+  {
+    timestamp: "2026-03-24 11:00",
+    accountName: "Dir. Garcia",
+    action: "Exported Audit",
+    record: "March 2026 Audit Log",
+    module: "Audit Log",
+    details: "Exported the monthly audit log for institutional reporting.",
+  },
+  {
+    timestamp: "2026-03-23 08:45",
+    accountName: "Liza Manalo",
+    action: "Submitted",
+    record: "PSU-COP-2026-005",
+    module: "Copyright",
+    details: "Submitted a copyright registration packet.",
+  },
+  {
+    timestamp: "2026-03-22 14:10",
+    accountName: "Dir. Garcia",
+    action: "Created Account",
+    record: "celeste.navarro@psu.edu.ph",
+    module: "Accounts",
+    details: "Created a specialist account for Dr. Celeste Navarro.",
+  },
+  {
+    timestamp: "2026-03-21 09:30",
+    accountName: "Dr. Ricardo Aquino",
+    action: "Submitted",
+    record: "PSU-COP-2026-007",
+    module: "Copyright",
+    details: "Submitted a copyright registration packet.",
+  },
+];
+
+const ROLE_META = {
+  superadmin: { label: "Admin", dashboard: "admin-dashboard" },
+  admin: { label: "Admin", dashboard: "admin-dashboard" },
+  reviewer: { label: "Specialist", dashboard: "admin-dashboard" },
+  applicant: { label: "Applicant", dashboard: "user-dashboard" },
+};
+
+const DASHBOARD_ACCESS = {
+  superadmin: [
+    "admin-dashboard",
+    "admin-submissions",
+    "submission-detail",
+    "audit-log",
+    "user-profile",
+    "admin-records",
+    "admin-marketplace",
+    "admin-users",
+    "admin-settings",
+    "role-permissions",
+    "create-account",
+    "project-blueprint",
+    "admin-announcements",
+  ],
+
+  reviewer: [
+    "admin-dashboard",
+    "admin-submissions",
+    "submission-detail",
+    "user-profile",
+    "project-blueprint",
+  ],
+  applicant: [
+    "user-dashboard",
+    "user-submissions",
+    "submission-detail",
+    "user-profile",
+    "patent-form",
+    "trademark-form",
+    "copyright-form",
+    "utility-form",
+    "industrial-form",
+    "faq-dash",
+    "ip-tutorial",
+    "ip-guidelines",
+    "project-blueprint",
+    "marketplace-dash",
+    "filing-hub",
+    "forms-dash",
+  ],
+};
+
+const OPERATIONAL_AUDIT_MODULES = new Set([
+  "Patent",
+  "Trademark",
+  "Copyright",
+  "Utility Model",
+  "Industrial Design",
+  "Audit Log",
+  "Accounts",
+  "Market Listing",
+  "Announcements",
+]);
+const REVIEWER_ASSIGNMENTS = {
+  "PSU-TM-2026-003": 3,
+  "PSU-COP-2026-007": 4,
+  "PSU-PAT-2026-008": 5,
+  "PSU-UM-2026-009": 3,
+};
+const COPYRIGHT_CASE_OVERRIDES = {
+  "PSU-COP-2026-002": {
+    registrationLane: "Copyright",
+    officialDutyWork: false,
+    letterRequestApproved: false,
+    paymentExempt: false,
+    paymentVerified: false,
+    officialReceiptNumber: "Pending cashier receipt",
+    copyrightStage: "technical-review",
+  },
+  "PSU-COP-2026-005": {
+    registrationLane: "ISBN",
+    officialDutyWork: true,
+    letterRequestApproved: true,
+    paymentExempt: true,
+    paymentVerified: true,
+    officialReceiptNumber: "Fee-waived routing",
+    certificateNumber: "NL-COR-2026-0105",
+    copyrightStage: "certificate-released",
+  },
+  "PSU-COP-2026-007": {
+    registrationLane: "Copyright",
+    officialDutyWork: true,
+    letterRequestApproved: true,
+    paymentExempt: true,
+    paymentVerified: true,
+    officialReceiptNumber: "Fee-waived routing",
+    copyrightStage: "ip-director-action",
+  },
+};
+
+const IPOPHL_CASE_OVERRIDES = {
+  "PSU-PAT-2026-001": {
+    officialDutyWork: false,
+    letterRequestApproved: false,
+    paymentExempt: false,
+    paymentVerified: true,
+    officialReceiptNumber: "Official Receipt #2026-0115",
+    ipophlStage: "certificate-released",
+  },
+  "PSU-TM-2026-003": {
+    officialDutyWork: false,
+    letterRequestApproved: false,
+    paymentExempt: false,
+    paymentVerified: true,
+    officialReceiptNumber: "Official Receipt #2026-0228",
+    ipophlStage: "ip-director-action",
+  },
+  "PSU-PAT-2026-004": {
+    officialDutyWork: false,
+    letterRequestApproved: false,
+    paymentExempt: false,
+    paymentVerified: true,
+    officialReceiptNumber: "Official Receipt #2026-0301",
+    ipophlStage: "technical-review",
+  },
+  "PSU-TM-2026-006": {
+    officialDutyWork: true,
+    letterRequestApproved: true,
+    paymentExempt: true,
+    paymentVerified: true,
+    officialReceiptNumber: "Fee-waived routing",
+    ipophlStage: "mis-recording",
+  },
+  "PSU-PAT-2026-008": {
+    officialDutyWork: false,
+    letterRequestApproved: false,
+    paymentExempt: false,
+    paymentVerified: false,
+    officialReceiptNumber: "Pending cashier receipt",
+    ipophlStage: "technical-review",
+  },
+  "PSU-UM-2026-009": {
+    officialDutyWork: false,
+    letterRequestApproved: false,
+    paymentExempt: false,
+    paymentVerified: true,
+    officialReceiptNumber: "Official Receipt #2026-0325",
+    ipophlStage: "ip-director-action",
+  },
+  "PSU-ID-2026-010": {
+    officialDutyWork: false,
+    letterRequestApproved: false,
+    paymentExempt: false,
+    paymentVerified: false,
+    officialReceiptNumber: "Pending cashier receipt",
+    ipophlStage: "technical-review",
+  },
+};
+
+const IPOPHL_TYPES = new Set([
+  "Patent",
+  "Trademark",
+  "Utility Model",
+  "Industrial Design",
+]);
+
+submissions = submissions.map((submission) => ({
+  ...submission,
+  ...(COPYRIGHT_CASE_OVERRIDES[submission.id] || {}),
+  ...(IPOPHL_TYPES.has(submission.type)
+    ? IPOPHL_CASE_OVERRIDES[submission.id] || {}
+    : {}),
+  assignedReviewerId: REVIEWER_ASSIGNMENTS[submission.id] || null,
+  assignedEvaluatorId: REVIEWER_ASSIGNMENTS[submission.id] || null,
+  hasTopSecretAnnex: ["Patent", "Utility Model"].includes(submission.type),
+}));
+
+systemUsers = systemUsers.map((user) => ({
+  ...user,
+  role: normalizeRole(user.role),
+}));
+
+const ACTIVE_ROLE_USER_IDS = {
+  superadmin: 2,
+  reviewer: 3,
+  applicant: 9,
+};
+
+function formatAuditTimestamp(date = new Date()) {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function getAuditAccountName(log) {
+  return log.accountName || log.user || "System";
+}
+
+function getAuditRecord(log) {
+  return log.record || log.module || "System";
+}
+
+function getAuditDetails(log) {
+  return log.details || log.detail || "";
+}
+
+function addAuditLog({ accountName, action, record, details, module = "System" }) {
+  auditLogs.unshift({
+    timestamp: formatAuditTimestamp(),
+    accountName,
+    action,
+    record,
+    details,
+    module,
+  });
+}
+
+function maskSensitiveValue(value) {
+  if (!value) return "";
+  const visible = value.slice(-2);
+  return `${"*".repeat(Math.max(0, value.length - 2))}${visible}`;
+}
+
+function setActiveUserForRole(role, userId) {
+  const normalizedRole = normalizeRole(role);
+  const target = systemUsers.find(
+    (user) => user.id === Number(userId) && user.role === normalizedRole,
+  );
+  if (target) {
+    ACTIVE_ROLE_USER_IDS[normalizedRole] = target.id;
+  }
+}
+
+function getReviewerUsers() {
+  return systemUsers.filter(
+    (user) => normalizeRole(user.role) === "reviewer" && user.status === "Active",
+  );
+}
+
+function getAssignedReviewerId(submission) {
+  return submission.assignedReviewerId || submission.assignedEvaluatorId || null;
+}
+
+function getAssignedReviewer(submission) {
+  const assignedId = getAssignedReviewerId(submission);
+  return systemUsers.find((user) => user.id === assignedId) || null;
+}
+
+function getAssignedReviewerName(submission) {
+  return getAssignedReviewer(submission)?.name || "Unassigned";
+}
+
+function getCurrentRoleNotifications(role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  const activeUser = getCurrentUser(role);
+  return (mockNotifications[normalizedRole] || []).filter(
+    (notification) =>
+      !notification.userId || !activeUser || notification.userId === activeUser.id,
+  );
+}
+
+function pushReviewerNotification(userId, title, body) {
+  mockNotifications.reviewer.unshift({
+    id: Date.now(),
+    userId,
+    icon: "fa-user-check",
+    color: "#3b82f6",
+    title,
+    body,
+    time: "Just now",
+    read: false,
+  });
+}
+
+function getRoleMeta(role = currentRole) {
+  return ROLE_META[normalizeRole(role)] || ROLE_META.applicant;
+}
+
+function getCurrentUser(role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  const activeUserId = ACTIVE_ROLE_USER_IDS[normalizedRole];
+  return (
+    systemUsers.find(
+      (user) => user.role === normalizedRole && user.id === activeUserId,
+    ) ||
+    systemUsers.find((user) => user.role === normalizedRole) ||
+    systemUsers[0]
+  );
+}
+
+function getDefaultDashboardPage(role = currentRole) {
+  return getRoleMeta(role).dashboard;
+}
+
+function canAccessDashboardPage(page, role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  return (DASHBOARD_ACCESS[normalizedRole] || []).includes(page);
+}
+
+function isOwnSubmission(submission, role = currentRole) {
+  const user = getCurrentUser(role);
+  return submission.applicant === user.name || submission.email === user.email;
+}
+
+function isAssignedReviewerSubmission(submission, role = currentRole) {
+  const user = getCurrentUser(role);
+  return getAssignedReviewerId(submission) === user.id;
+}
+
+function getVisibleSubmissions(role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  if (normalizedRole === "superadmin" || normalizedRole === "admin")
+    return submissions;
+  if (normalizedRole === "reviewer")
+    return submissions.filter((submission) =>
+      isAssignedReviewerSubmission(submission, role),
+    );
+  return submissions.filter((submission) => isOwnSubmission(submission, role));
+}
+
+function canEditSubmission(submission, role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  return (
+    normalizedRole === "superadmin" ||
+    normalizedRole === "admin" ||
+    (normalizedRole === "reviewer" &&
+      isAssignedReviewerSubmission(submission, role))
+  );
+}
+
+function canAdvanceSubmission(submission, role = currentRole) {
+  return canEditSubmission(submission, role);
+}
+
+function canArchiveSubmission(role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  return normalizedRole === "superadmin" || normalizedRole === "admin";
+}
+
+function canUploadDocuments(submission, role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  if (normalizedRole === "applicant") return isOwnSubmission(submission, role);
+  return canEditSubmission(submission, role);
+}
+
+function getDownloadAccess(submission, level, role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  if (level === "confidential") {
+    if (normalizedRole === "superadmin" || normalizedRole === "admin")
+      return "allow";
+    if (
+      normalizedRole === "reviewer" &&
+      isAssignedReviewerSubmission(submission, role)
+    )
+      return "allow";
+    return "deny";
+  }
+
+  if (normalizedRole === "superadmin") return "allow";
+  if (normalizedRole === "admin") return "approval";
+  return "deny";
+}
+
+function canManageUsers(role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  return normalizedRole === "superadmin" || normalizedRole === "admin";
+}
+
+function canManageTargetUser(user, role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  const targetRole = normalizeRole(user.role);
+  if (normalizedRole === "superadmin") return true;
+  if (normalizedRole === "admin")
+    return !["superadmin", "admin"].includes(targetRole);
+  return false;
+}
+
+function getManageableRoleOptions(role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  if (normalizedRole === "superadmin") return ["superadmin", "reviewer", "applicant"];
+  if (normalizedRole === "admin") return ["reviewer", "applicant"];
+  return [];
+}
+
+function getVisibleAuditLogs(role = currentRole) {
+  const normalizedRole = normalizeRole(role);
+  if (normalizedRole === "superadmin") return auditLogs;
+  if (normalizedRole === "admin") {
+    return auditLogs.filter((log) => OPERATIONAL_AUDIT_MODULES.has(log.module));
+  }
+  return [];
+}
+
+function canExportAudit(role = currentRole) {
+  return normalizeRole(role) === "superadmin";
+}
+
+const proposalBlueprint = {
+  summary:
+    "A multi-tiered pre-filing ecosystem that reduces fragmented submission work, protects confidential records, and improves the visibility of PSU innovations before national registration.",
+  tags: [
+    "Requirement Intelligence",
+    "Administrative Mitigation Dashboard",
+    "Financial Verification Layer",
+    "Innovation Marketplace",
+    "Role-Based Access Control",
+    "Manual IPOPHL relay",
+  ],
+  problemMatrix: [
+    {
+      manual:
+        "Applicants face a knowledge gap across Patent, Trademark, Copyright, Utility Model, and Industrial Design requirements.",
+      system:
+        "Requirement Intelligence groups the exact filing checklists and legal artifacts per IP type before a packet is submitted.",
+    },
+    {
+      manual:
+        "Paper-dependent intake and fragmented records slow down review and increase incomplete submissions.",
+      system:
+        "A centralized Administrative Mitigation Dashboard gives the IP office one queue for submissions, payment checks, and manual review.",
+    },
+    {
+      manual:
+        "Payment follow-up and submission completeness are handled through separate manual exchanges.",
+      system:
+        "A conditional payment layer opens only after evaluator review, so applicants upload Proof of Payment only when it is specifically requested.",
+    },
+    {
+      manual:
+        "University innovations remain under-documented or invisible to collaborators and industry partners.",
+      system:
+        "A searchable innovation marketplace exposes PSU outputs, identifies inventors, and provides a clear inquiry path.",
+    },
+  ],
+  pillars: [
+    {
+      icon: "fa-list-check",
+      title: "Requirement Intelligence",
+      description:
+        "Guided checklists classify the exact documents and legal artifacts needed for each service before intake begins.",
+    },
+    {
+      icon: "fa-table-columns",
+      title: "Administrative Mitigation Dashboard",
+      description:
+        "Authorized personnel review digital packets, manage the processing queue, and monitor the institution-wide IP pipeline.",
+    },
+    {
+      icon: "fa-file-invoice-dollar",
+      title: "Financial Verification Layer",
+      description:
+        "Proof of Payment is requested only when the evaluator determines it is needed for the next processing step.",
+    },
+    {
+      icon: "fa-store",
+      title: "Innovation Marketplace",
+      description:
+        "Research outputs and inventions are showcased to external stakeholders for collaboration, technology transfer, and market discovery.",
+    },
+  ],
+  workflow: [
+    {
+      title: "Choose the right service",
+      description:
+        "The applicant starts with the correct filing path and reviews the exact category-specific requirements.",
+    },
+    {
+      title: "Build the digital packet",
+      description:
+        "Forms, technical artifacts, and supporting records are uploaded into one structured submission.",
+    },
+    {
+      title: "Verify financial readiness",
+      description:
+        "Receipt evidence is checked so incomplete packets do not move into the review queue.",
+    },
+    {
+      title: "Manual office review",
+      description:
+        "Authorized IP office staff assess every file without automated or AI-driven legal evaluation.",
+    },
+    {
+      title: "Relay official IPOPHL feedback",
+      description:
+        "Administrators update the submission based on registry feedback and institutional follow-through.",
+    },
+    {
+      title: "Certify, freeze, and expose",
+      description:
+        "Approved records are locked for integrity while qualified innovations remain visible in the marketplace.",
+    },
+  ],
+  securityLayers: [
+    {
+      icon: "fa-user-lock",
+      title: "Multi-factor authentication",
+      description:
+        "The prototype login flow now reflects the proposal emphasis on MFA for protecting sensitive academic IP records.",
+    },
+    {
+      icon: "fa-shield-halved",
+      title: "Role-based access control",
+      description:
+        "Clients, reviewers, PITBI administrators, and super administrators operate inside distinct permission boundaries.",
+    },
+    {
+      icon: "fa-file-circle-check",
+      title: "Manual evaluation policy",
+      description:
+        "No automated legal judgment is performed; internal reviewers remain the decision point for every submission.",
+    },
+    {
+      icon: "fa-lock",
+      title: "Frozen certified metadata",
+      description:
+        "Once a record is certified, its core technical metadata is locked to preserve integrity and accountability.",
+    },
+  ],
+  objectives: [
+    "Identify and categorize the registry-mandated requirements and legal checklists for Patent, Trademark, Copyright, Utility Model, and Industrial Design filings.",
+    "Maintain a secure and organized database of submitted forms and records with access controls that support confidentiality and retrieval.",
+    "Provide a secure web-based submission interface for creators and a centralized management dashboard for administrative staff.",
+    "Develop an online marketplace where users can browse innovations, identify inventors, and learn how to avail or collaborate on products.",
+    "Evaluate the platform using ISO 25010-oriented quality targets centered on sustainability, usability, and operational efficiency.",
+  ],
+  qualityTargets: [
+    "Functional sustainability across intake, tracking, review, and records handling.",
+    "Usability for creators, IP office personnel, and external stakeholders.",
+    "Administrative efficiency when compared with fragmented paper-based workflows.",
+  ],
+  stakeholders: [
+    {
+      icon: "fa-building-columns",
+      title: "University Administration and IP Office",
+      description:
+        "Structured oversight, lighter document handling, and clearer monitoring of client requests and university records.",
+    },
+    {
+      icon: "fa-user-graduate",
+      title: "Applicants",
+      description:
+        "Convenient access to IP forms, procedures, requirements, and private tracking for their own submissions.",
+    },
+    {
+      icon: "fa-handshake",
+      title: "External Stakeholders and Industry Partners",
+      description:
+        "A clearer path to discover university innovations, identify inventors, and start collaboration or technology transfer conversations.",
+    },
+    {
+      icon: "fa-book",
+      title: "Future Researchers",
+      description:
+        "A concrete reference model for institutional IP management, innovation promotion, and secure digital service design.",
+    },
+  ],
+  scope: [
+    "Centralized access to services, forms, records, and filing procedures through a web-based platform.",
+    "Secure document storage, submission tracking, and searchable university innovation listings.",
+    "User authentication and role-based access controls designed to protect sensitive institutional information.",
+  ],
+  limitations: [
+    "Standalone deployment only: no integration with the main university portal or existing university databases.",
+    "Web application only: responsive in browsers, but no dedicated mobile app in the initial version.",
+    "Pilot evaluation is limited to Palawan State University.",
+    "The first release focuses on core IP management and innovation showcasing, not automated legal processing or monetary transactions.",
+  ],
+  evidence: {
+    local: [
+      {
+        citation: "Cruz and Fernandez (2023)",
+        insight:
+          "State universities still rely heavily on manual IP processing, reinforcing the need for a centralized digital intake platform.",
+      },
+      {
+        citation: "Mendoza and Santos (2024)",
+        insight:
+          "A web-based IP documentation system improved traceability and received high marks for ease of use and security.",
+      },
+      {
+        citation: "Villanueva and Garcia (2022)",
+        insight:
+          "Limited visibility of research outputs weakens commercialization, which supports integrating a marketplace into the platform.",
+      },
+      {
+        citation: "Reyes and Aquino (2023)",
+        insight:
+          "Data privacy gaps in academic IP management point directly to MFA, access control, and audit logging as necessary safeguards.",
+      },
+    ],
+    foreign: [
+      {
+        citation: "Jacob and Lefgren (2021)",
+        insight:
+          "Centralized IP systems at research universities are linked to better patenting outcomes and stronger industry partnerships.",
+      },
+      {
+        citation: "Williams and Kumar (2022)",
+        insight:
+          "Dedicated online innovation showcases improve engagement, licensing potential, and startup creation.",
+      },
+      {
+        citation: "Rodriguez and Lee (2021)",
+        insight:
+          "Layered security controls reduce unauthorized access incidents in academic IP environments.",
+      },
+      {
+        citation: "Cahyanto et al. (2024)",
+        insight:
+          "Their MFA review found major reductions in breach risk and stronger user trust in digital academic systems.",
+      },
+    ],
+  },
+};
+
+// ===== UTILITIES =====
+function typeBadge(type) {
+  const m = {
+    Patent: "badge-patent",
+    Copyright: "badge-copyright",
+    Trademark: "badge-trademark",
+    "Utility Model": "badge-utility",
+    "Industrial Design": "badge-industrial",
+  };
+  return `<span class="badge ${m[type] || "badge-pending"}">${type}</span>`;
+}
+function statusBadge(status) {
+  const m = {
+    Approved: "badge-approved",
+    Pending: "badge-pending",
+    "Under Review": "badge-review",
+    Validated: "badge-approved",
+    "Payment Requested": "badge-pending",
+    Rejected: "badge-rejected",
+    Cancelled: "badge-rejected",
+    "Awaiting Documents": "badge-review",
+    Draft: "badge-review",
+  };
+  return `<span class="badge ${m[status] || "badge-pending"}">${status}</span>`;
+}
+
+// ===== NAVIGATION =====
+let navHistory = [];
+
+window.goBack = function () {
+  if (navHistory.length > 0) {
+    const prevPage = navHistory.pop();
+    navigateTo(prevPage, true);
+  }
+};
+
+function renderBackNav(customTarget = null, customLabel = null) {
+  const role = normalizeRole(currentRole);
+  const defaultTarget = (role === "superadmin" || role === "admin") ? "admin-dashboard" : "user-dashboard";
+  const defaultLabel = (role === "superadmin" || role === "admin") ? "Dashboard" : "Home";
+  
+  const target = customTarget || defaultTarget;
+  const label = customLabel || defaultLabel;
+  
+  return `
+    <div class="back-nav-wrap">
+      <div class="back-nav-link" onclick="navigateTo('${target}')">
+        <i class="fa-solid fa-arrow-left"></i> Back to ${label}
+      </div>
+    </div>
+  `;
+}
+
+function navigateTo(page, isBack = false, params = null) {
+  if (params) currentParams = params;
+  else if (!isBack) currentParams = {};
+
+  const landingSections = {
+    about: "project-overview-section",
+    news: "announcements-landing-section",
+  };
+
+  if (landingSections[page]) {
+    const targetId = landingSections[page];
+    if (currentPage !== "landing") {
+      navigateTo("landing");
+      setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 400);
+    } else {
+      const el = document.getElementById(targetId);
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }
+    return;
+  }
+
+  if (!isBack && currentPage && currentPage !== page) {
+    if (
+      navHistory.length === 0 ||
+      navHistory[navHistory.length - 1] !== currentPage
+    ) {
+      navHistory.push(currentPage);
+    }
+  }
+  currentPage = page;
+
+  // Hide all pages & states
+  document
+    .querySelectorAll(".page")
+    .forEach((p) => p.classList.remove("active"));
+  
+  const dashLayout = document.getElementById("dashboard-layout");
+  const dashTopbar = document.getElementById("dashboard-topbar");
+  const publicNav = document.getElementById("public-nav");
+
+  if (dashLayout) {
+    dashLayout.classList.remove("active");
+    dashLayout.style.display = ""; // Reset inline override
+  }
+  if (dashTopbar) {
+    dashTopbar.classList.remove("active");
+    dashTopbar.style.display = ""; // Reset inline override
+  }
+  if (publicNav) publicNav.classList.remove("active");
+
+
+  const dashboardPages = [
+    "user-dashboard",
+    "admin-dashboard",
+    "admin-submissions",
+    "patent-form",
+    "trademark-form",
+    "copyright-form",
+    "utility-form",
+    "industrial-form",
+    "submission-detail",
+    "marketplace-dash",
+    "admin-marketplace",
+    "audit-log",
+    "user-profile",
+    "user-submissions",
+    "admin-records",
+    "admin-users",
+    "admin-settings",
+    "role-permissions",
+    "create-account",
+    "faq-dash",
+    "ip-tutorial",
+    "ip-guidelines",
+    "project-blueprint",
+    "admin-announcements",
+    "filing-hub",
+    "notifications",
+    "forms-dash",
+  ];
+
+  if (page === "notifications") {
+    toggleNotifications();
+    return;
+  }
+
+  if (page === "landing") {
+    document.getElementById("public-nav").classList.add("active");
+    document.getElementById("page-landing").classList.add("active");
+    initFeaturedMarketplace();
+    renderLandingAnnouncements();
+    initLandingProposalSections();
+    animateStats();
+  } else if (page === "faq") {
+    document.getElementById("public-nav").classList.add("active");
+    document.getElementById("page-faq").classList.add("active");
+    document.getElementById("faqPublicContent").innerHTML = renderFaq();
+  } else if (page === "guidelines") {
+    document.getElementById("public-nav").classList.add("active");
+    document.getElementById("page-guidelines").classList.add("active");
+    document.getElementById("guidelinesPublicContent").innerHTML = renderIpGuidelines(currentParams.serviceId);
+  } else if (page === "marketplace") {
+    document.getElementById("public-nav").classList.add("active");
+    document.getElementById("page-marketplace").classList.add("active");
+    document.getElementById("marketplacePublicContent").innerHTML = renderMarketplace();
+  } else if (page === "contact") {
+    document.getElementById("public-nav").classList.add("active");
+    document.getElementById("page-contact").classList.add("active");
+    document.getElementById("contactPublicContent").innerHTML = renderContactUs();
+  } else if (page === "forms") {
+    document.getElementById("public-nav").classList.add("active");
+    document.getElementById("page-forms").classList.add("active");
+    document.getElementById("formsPublicContent").innerHTML = renderFormsPublicContent();
+  } else if (page === "login") {
+    document.getElementById("page-login").classList.add("active");
+  } else if (page === "signup") {
+    initSignupWizard();
+    document.getElementById("page-signup").classList.add("active");
+  } else if (dashboardPages.includes(page)) {
+    if (!isLoggedIn) {
+      navigateTo("login");
+      return;
+    }
+    if (!canAccessDashboardPage(page)) {
+      showToast(`${getRoleMeta().label} does not have access to this page.`);
+      const fallbackPage = getDefaultDashboardPage();
+      if (page !== fallbackPage) {
+        navigateTo(fallbackPage);
+      }
+      return;
+    }
+    document.getElementById("dashboard-layout").classList.add("active");
+    document.getElementById("dashboard-topbar").classList.add("active");
+    renderSidebar();
+    renderDashboardContent(page);
+    updateTopbarRole();
+    updateActiveNavLinks(page);
+    // NEW: Sync the Shopee-style bottom nav active state
+    if (typeof updateBottomNavItemActive === 'function') updateBottomNavItemActive(page);
+  }
+
+  // Close mobile menu
+  document.getElementById("navLinks")?.classList.remove("open");
+  window.scrollTo(0, 0);
+
+  // Update UI Back Buttons
+  const pubBack = document.getElementById("ui-back-btn-public");
+  const dashBack = document.getElementById("ui-back-btn-dashboard");
+  const topbarRight = document.querySelector(".topbar-right");
+  const showBack = navHistory.length > 0 && page !== "landing";
+  const userRole = normalizeRole(currentRole);
+  
+  if (pubBack) pubBack.style.display = showBack ? "block" : "none";
+  
+  // Dashboard elements for Applicants
+  const IS_APPLICANT = userRole === 'applicant';
+
+  if (dashBack) {
+    dashBack.style.display = (IS_APPLICANT) ? "none" : (showBack ? "block" : "none");
+  }
+
+  if (topbarRight) {
+    topbarRight.style.display = "flex";
+  }
+
+  // Ensure dashboard visibility
+  if (isLoggedIn && page !== "landing") {
+    const dashLayout = document.getElementById("dashboard-layout");
+    const dashTopbar = document.getElementById("dashboard-topbar");
+    if (dashLayout) {
+      dashLayout.classList.add("active");
+      dashLayout.style.display = "flex";
+    }
+    if (dashTopbar) {
+      dashTopbar.classList.add("active");
+      dashTopbar.style.display = "flex";
+    }
+  }
+  if (page === "landing") navHistory = []; // Reset history
+
+  // Sync active states for both sidebar and topnav
+  updateActiveNavLinks(page);
+}
+
+function updateBottomNavItemActive(page) {
+  const items = document.querySelectorAll(".bottom-nav-item");
+  items.forEach((item) => {
+    const onc = item.getAttribute("onclick");
+    if (onc && onc.includes(`'${page}'`)) {
+      item.classList.add("active");
+    } else {
+      item.classList.remove("active");
+    }
+  });
+}
+
+function initFeaturedMarketplace() {
+  const grid = document.getElementById("featuredInnovationGrid");
+  if (grid) {
+    // Show only the first 3 items as "Featured"
+    const featured = marketplaceItems.slice(0, 3);
+    grid.innerHTML = renderInnovationCards(featured);
+  }
+}
+
+let activeMarketType = "All";
+let currentMarketView = "grid";
+
+function initFullMarketplace() {
+  const grid = document.getElementById("marketInnovationGrid");
+  if (grid) {
+    filterFullMarketplace();
+  }
+}
+
+function setMarketType(type, el) {
+  activeMarketType = type;
+  document.querySelectorAll(".filter-chip").forEach((c) => c.classList.remove("active"));
+  el.classList.add("active");
+  filterFullMarketplace();
+}
+
+function setMarketView(view) {
+  currentMarketView = view;
+  document.querySelectorAll(".view-btn").forEach((b) => b.classList.remove("active"));
+  document.getElementById(`view-${view}-btn`)?.classList.add("active");
+
+  const grid = document.getElementById("marketInnovationGrid");
+  if (grid) {
+    if (view === "list") grid.classList.add("list-mode");
+    else grid.classList.remove("list-mode");
+  }
+
+  filterFullMarketplace();
+}
+
+function filterFullMarketplace() {
+  const search = document.getElementById("marketSearch")?.value.toLowerCase() || "";
+  const college = document.getElementById("marketCollege")?.value || "All";
+  let filtered = marketplaceItems.filter((item) => {
+    if (activeMarketType !== "All" && item.type !== activeMarketType) return false;
+    if (college !== "All" && item.college !== college) return false;
+    if (
+      search &&
+      !item.title.toLowerCase().includes(search) &&
+      !item.description.toLowerCase().includes(search)
+    )
+      return false;
+    return true;
+  });
+
+  const grid = document.getElementById("marketInnovationGrid");
+  const countEl = document.getElementById("marketResultsCount");
+
+  if (grid) {
+    const renderer = currentMarketView === "list" ? renderInnovationList : renderInnovationCards;
+    grid.innerHTML = filtered.length
+      ? renderer(filtered)
+      : `<div style="grid-column:1/-1;text-align:center;padding:80px 0;">
+          <i class="fa-solid fa-cloud-moon" style="font-size:3rem;color:var(--gray-200);margin-bottom:20px;"></i>
+          <p style="color:var(--gray-500);font-weight:600">No innovations found matching your specific criteria.</p>
+          <button class="btn btn-outline" style="margin-top:20px;" onclick="resetMarketFilters()">Clear all filters</button>
+        </div>`;
+  }
+  if (countEl) {
+    countEl.innerText = `Showing ${filtered.length} innovations`;
+  }
+}
+
+function resetMarketFilters() {
+  document.getElementById("marketSearch").value = "";
+  document.getElementById("marketCollege").value = "All";
+  document.getElementById("marketStatus").value = "All";
+  const allChip = document.querySelector('.filter-chip[data-type="All"]');
+  if (allChip) setMarketType("All", allChip);
+  else filterFullMarketplace();
+}
+
+function renderNotifications() {
+  const list = document.getElementById("notifList");
+  if (!list) return;
+
+  const roleNotifs = getCurrentRoleNotifications();
+  const unreadCount = roleNotifs.filter((n) => !n.read).length;
+
+  const badge = document.getElementById("notifBadge");
+  if (badge) {
+    badge.innerText = unreadCount;
+    badge.style.display = unreadCount > 0 ? "flex" : "none";
+  }
+
+  if (roleNotifs.length === 0) {
+    list.innerHTML =
+      '<div style="padding:40px 20px;text-align:center;color:var(--gray-400);font-size:.85rem;"><i class="fa-solid fa-bell-slash" style="display:block;font-size:1.5rem;margin-bottom:12px;opacity:.3;"></i>No notifications yet</div>';
+    return;
+  }
+
+  list.innerHTML = roleNotifs
+    .map(
+      (n) => `
+    <div class="notif-item ${n.read ? "" : "unread"}" onclick="showToast('Notification: ${n.title}')">
+      <div class="notif-icon" style="background:${n.color}15; color:${n.color}">
+        <i class="fa-solid ${n.icon}"></i>
+      </div>
+      <div class="notif-info">
+        <div class="notif-title">${n.title}</div>
+        <div class="notif-body">${n.body}</div>
+        <div class="notif-time">${n.time}</div>
+      </div>
+    </div>
+  `,
+    )
+    .join("");
+}
+
+function renderInnovationList(items) {
+  return items
+    .map(
+      (item) => `
+    <div class="innovation-list-item" onclick="showInnovationDetail(${item.id})">
+      <div class="list-img-box">
+        ${item.image ? `<img src="${item.image}" alt="${item.title}">` : `<i class="${item.icon}"></i>`}
+      </div>
+      <div class="list-title">
+        <h4>${item.title}</h4>
+        <div class="list-inventor"><i class="fa-solid fa-user"></i> ${item.inventor}</div>
+      </div>
+      <div class="list-college"><i class="fa-solid fa-building-columns"></i> ${item.college}</div>
+      <div class="list-tags">${typeBadge(item.type)}</div>
+      <div class="list-action">
+        <button class="btn btn-sm btn-icon"><i class="fa-solid fa-arrow-right"></i></button>
+      </div>
+    </div>`,
+    )
+    .join("");
+}
+
+function renderProposalComparisonRows() {
+  return proposalBlueprint.problemMatrix
+    .map(
+      (item) => `
+    <div class="proposal-compare-row">
+      <div class="proposal-compare-cell manual">
+        <span class="proposal-compare-label">Manual pain point</span>
+        <p>${item.manual}</p>
+      </div>
+      <div class="proposal-compare-cell system">
+        <span class="proposal-compare-label">Bulwark response</span>
+        <p>${item.system}</p>
+      </div>
+    </div>
+  `,
+    )
+    .join("");
+}
+
+function renderProposalPillars() {
+  return proposalBlueprint.pillars
+    .map(
+      (item) => `
+    <div class="proposal-pillar-card">
+      <i class="fa-solid ${item.icon}"></i>
+      <h4>${item.title}</h4>
+      <p>${item.description}</p>
+    </div>
+  `,
+    )
+    .join("");
+}
+
+function renderProposalWorkflow() {
+  return proposalBlueprint.workflow
+    .map(
+      (item, index) => `
+    <div class="proposal-step">
+      <span class="proposal-step-index">${String(index + 1).padStart(2, "0")}</span>
+      <h4>${item.title}</h4>
+      <p>${item.description}</p>
+    </div>
+  `,
+    )
+    .join("");
+}
+
+function renderProposalObjectives() {
+  return proposalBlueprint.objectives
+    .map(
+      (item) => `
+    <li><i class="fa-solid fa-circle-check"></i><span>${item}</span></li>
+  `,
+    )
+    .join("");
+}
+
+function renderProposalQualityTargets() {
+  return proposalBlueprint.qualityTargets
+    .map(
+      (item) => `
+    <div class="proposal-mini-card">
+      <i class="fa-solid fa-chart-simple"></i>
+      <h4>${item}</h4>
+      <p>ISO 25010-oriented evaluation focus carried forward from the capstone proposal.</p>
+    </div>
+  `,
+    )
+    .join("");
+}
+
+function renderProposalStakeholders() {
+  return proposalBlueprint.stakeholders
+    .map(
+      (item) => `
+    <div class="proposal-mini-card">
+      <i class="fa-solid ${item.icon}"></i>
+      <h4>${item.title}</h4>
+      <p>${item.description}</p>
+    </div>
+  `,
+    )
+    .join("");
+}
+
+function renderProposalSecurityLayers() {
+  return proposalBlueprint.securityLayers
+    .map(
+      (item) => `
+    <div class="proposal-mini-card">
+      <i class="fa-solid ${item.icon}"></i>
+      <h4>${item.title}</h4>
+      <p>${item.description}</p>
+    </div>
+  `,
+    )
+    .join("");
+}
+
+function renderProposalScope(items) {
+  return items
+    .map(
+      (item) => `
+    <li><i class="fa-solid fa-angle-right"></i><span>${item}</span></li>
+  `,
+    )
+    .join("");
+}
+
+function renderProposalEvidenceGroup(entries, label) {
+  return `
+    <div class="proposal-evidence-group">
+      <div class="proposal-column-label">${label}</div>
+      ${entries
+        .map(
+          (item) => `
+        <div class="proposal-evidence-card">
+          <span>${item.citation}</span>
+          <h4>Evidence signal</h4>
+          <p>${item.insight}</p>
+        </div>
+      `,
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+function renderProposalOverviewBlocks() {
+  return `
+    <div class="proposal-card soft">
+      <div class="proposal-section-title"><i class="fa-solid fa-scale-balanced"></i> Manual process vs. digital response</div>
+      <div class="proposal-compare-table">${renderProposalComparisonRows()}</div>
+    </div>
+    <div class="proposal-card">
+      <div class="proposal-section-title"><i class="fa-solid fa-layer-group"></i> Core system pillars from the proposal</div>
+      <div class="proposal-grid proposal-grid-4">${renderProposalPillars()}</div>
+    </div>
+    <div class="proposal-card">
+      <div class="proposal-section-title"><i class="fa-solid fa-diagram-project"></i> End-to-end pre-filing workflow</div>
+      <div class="proposal-step-grid">${renderProposalWorkflow()}</div>
+    </div>
+  `;
+}
+
+function renderProposalFoundationBlocks() {
+  return `
+    <div class="proposal-grid proposal-grid-2">
+      <div class="proposal-card">
+        <div class="proposal-section-title"><i class="fa-solid fa-bullseye"></i> Proposal objectives</div>
+        <ul class="proposal-bullet-list">${renderProposalObjectives()}</ul>
+      </div>
+      <div class="proposal-card">
+        <div class="proposal-section-title"><i class="fa-solid fa-square-poll-vertical"></i> ISO 25010-oriented quality targets</div>
+        <div class="proposal-grid proposal-grid-1 proposal-quality-grid">${renderProposalQualityTargets()}</div>
+      </div>
+    </div>
+    <div class="proposal-card">
+      <div class="proposal-section-title"><i class="fa-solid fa-people-group"></i> Stakeholders served by the system</div>
+      <div class="proposal-grid proposal-grid-4">${renderProposalStakeholders()}</div>
+    </div>
+    <div class="proposal-grid proposal-grid-2">
+      <div class="proposal-card">
+        <div class="proposal-section-title"><i class="fa-solid fa-compass-drafting"></i> Current scope</div>
+        <ul class="proposal-bullet-list">${renderProposalScope(proposalBlueprint.scope)}</ul>
+      </div>
+      <div class="proposal-card">
+        <div class="proposal-section-title"><i class="fa-solid fa-triangle-exclamation"></i> Current limitations</div>
+        <ul class="proposal-bullet-list">${renderProposalScope(proposalBlueprint.limitations)}</ul>
+      </div>
+    </div>
+    <div class="proposal-card">
+      <div class="proposal-section-title"><i class="fa-solid fa-book-open-reader"></i> Research-backed design choices</div>
+      <div class="proposal-evidence-columns">
+        ${renderProposalEvidenceGroup(proposalBlueprint.evidence.local, "Local literature")}
+        ${renderProposalEvidenceGroup(proposalBlueprint.evidence.foreign, "Foreign literature")}
+      </div>
+    </div>
+  `;
+}
+
+function renderLandingProjectOverview() {
+  return `
+    <div class="proposal-shell">
+      <div class="proposal-hero">
+        <span class="proposal-eyebrow"><i class="fa-solid fa-file-lines"></i> Capstone Blueprint</span>
+        <h2 class="proposal-heading">Why The Creator's Bulwark exists</h2>
+        <p class="proposal-copy">${proposalBlueprint.summary}</p>
+        <div class="proposal-tag-row">
+          ${proposalBlueprint.tags.map((tag) => `<span class="proposal-tag">${tag}</span>`).join("")}
+        </div>
+      </div>
+      ${renderProposalOverviewBlocks()}
+    </div>
+  `;
+}
+
+function renderLandingProjectFoundation() {
+  return `
+    <div class="proposal-shell">
+      <div class="proposal-hero">
+        <span class="proposal-eyebrow"><i class="fa-solid fa-book"></i> Proposal Foundation</span>
+        <h2 class="proposal-heading">Objectives, scope, and evidence translated into the prototype</h2>
+        <p class="proposal-copy">The document frames the platform as a secure, web-based pre-processing system for creators and administrators, with a marketplace for visibility and ISO 25010-oriented evaluation targets.</p>
+      </div>
+      ${renderProposalFoundationBlocks()}
+    </div>
+  `;
+}
+
+function initLandingProposalSections() {
+  const overview = document.getElementById("projectOverviewMount");
+  if (overview) {
+    overview.innerHTML = renderLandingProjectOverview();
+  }
+
+  const foundation = document.getElementById("projectFoundationMount");
+  if (foundation) {
+    foundation.innerHTML = renderLandingProjectFoundation();
+  }
+}
+
+function filterLandingMarketplace() {
+  const type = document.getElementById("landingFilterType")?.value || "All";
+  const college =
+    document.getElementById("landingFilterCollege")?.value || "All";
+  const search =
+    document.getElementById("landingSearch")?.value.toLowerCase() || "";
+
+  let filtered = marketplaceItems.filter((item) => {
+    if (type !== "All" && item.type !== type) return false;
+    if (college !== "All" && item.college !== college) return false;
+    if (
+      search &&
+      !item.title.toLowerCase().includes(search) &&
+      !item.description.toLowerCase().includes(search)
+    )
+      return false;
+    return true;
+  });
+
+  const grid = document.getElementById("landingInnovationGrid");
+  if (grid) {
+    grid.innerHTML = filtered.length
+      ? renderInnovationCards(filtered)
+      : '<p style="grid-column:1/-1;text-align:center;color:var(--gray-500);padding:60px 0;font-weight:600">No innovations found matching your criteria.</p>';
+  }
+}
+
+// ===== LOGIN =====
+function selectLoginRole(role) {
+  selectedLoginRole = normalizeRole(role);
+  // Sync selectors
+  const pubSelect = document.getElementById("publicRoleSelect");
+  const topSelect = document.getElementById("topbarRoleSelect");
+  if (pubSelect) pubSelect.value = selectedLoginRole;
+  if (topSelect) topSelect.value = selectedLoginRole;
+}
+
+window.initSignupWizard = function() {
+  const step1 = document.getElementById('signup-step-1');
+  const step2 = document.getElementById('signup-step-2');
+  const title = document.getElementById('signup-title');
+  const subtitle = document.getElementById('signup-subtitle');
+  
+  if (step1) step1.style.display = 'block';
+  if (step2) step2.style.display = 'none';
+  if (title) title.innerText = 'Create Account';
+  if (subtitle) subtitle.innerText = "Join The Creator's Bulwark Community";
+  
+  document.getElementById('signupForm')?.reset();
+  document.getElementById('regEmailHint').innerHTML = '';
+  document.getElementById('regEmailError').innerText = '';
+};
+
+window.selectSignUpRole = function(role) {
+  const step1 = document.getElementById('signup-step-1');
+  const step2 = document.getElementById('signup-step-2');
+  const title = document.getElementById('signup-title');
+  const subtitle = document.getElementById('signup-subtitle');
+  const regTypeInput = document.getElementById('regType');
+  
+  if (regTypeInput) regTypeInput.value = role;
+  
+  // Update Header for Step 2
+  const roleNames = {
+    'psu_member': 'PSU Community',
+    'outsider': 'External User'
+  };
+  
+  if (title) title.innerText = `Sign up as ${roleNames[role]}`;
+  if (subtitle) subtitle.innerText = 'Please provide your account details below.';
+  
+  // Transition
+  if (step1) step1.style.display = 'none';
+  if (step2) step2.style.display = 'block';
+  
+  updateRegEmailHint();
+};
+
+window.goBackToStep1 = function() {
+  initSignupWizard();
+};
+
+window.updateRegEmailHint = function() {
+  const type = document.getElementById('regType').value;
+  const emailInput = document.getElementById('regEmail');
+  const hintEl = document.getElementById('regEmailHint');
+  
+  if (type === 'psu_member') {
+    emailInput.placeholder = 'your.name@psu.palawan.edu.ph';
+    hintEl.innerHTML = '<i class="fa-solid fa-building-columns"></i> PSU Students/Faculty must use their <strong>@psu.palawan.edu.ph</strong> corporate email.';
+    hintEl.style.color = 'var(--blue)';
+  } else if (type === 'outsider') {
+    emailInput.placeholder = 'your.email@example.com';
+    hintEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> You can use any valid personal or professional email.';
+    hintEl.style.color = 'var(--gray-500)';
+  }
+};
+
+window.handleSignUp = function(e) {
+  e.preventDefault();
+  const username = document.getElementById('regUsername').value;
+  const type = document.getElementById('regType').value;
+  const email = document.getElementById('regEmail').value.toLowerCase();
+  const pass = document.getElementById('regPassword').value;
+  const passConfirm = document.getElementById('regPasswordConfirm').value;
+  const emailError = document.getElementById('regEmailError');
+  const passError = document.getElementById('regPasswordError');
+  
+  if (emailError) emailError.innerText = '';
+  if (passError) passError.innerText = '';
+  
+  // Validation: PSU Email
+  if (type === 'psu_member') {
+    if (!email.endsWith('@psu.palawan.edu.ph')) {
+      if (emailError) emailError.innerText = 'PSU Institutional members must use a @psu.palawan.edu.ph email address.';
+      return;
+    }
+  }
+  
+  // Validation: Passwords Match
+  if (pass !== passConfirm) {
+    if (passError) passError.innerText = 'Passwords do not match. Please re-enter.';
+    return;
+  }
+  
+  // Store data for later
+  pendingSignupData = {
+    username: username,
+    email: email,
+    password: pass,
+    type: type
+  };
+  
+  // Prepare and switch to Step 3
+  document.getElementById('displayRegEmail').innerText = email;
+  document.getElementById('signup-step-2').style.display = 'none';
+  document.getElementById('signup-step-3').style.display = 'block';
+  showToast("Verification code sent to your email!");
+};
+
+window.verifySignupOtp = function() {
+  const boxes = document.querySelectorAll("#signup-step-3 .otp-box");
+  const code = Array.from(boxes).map(b => b.value).join("");
+  
+  if (code.length < 6) {
+    showToast("Please enter the full 6-digit verification code.", "warning");
+    return;
+  }
+  
+  // In a real app, we'd verify the 'code' here.
+  // For the prototype, any 6-digit code works.
+  
+  const newUser = {
+    id: systemUsers.length + 1,
+    name: pendingSignupData.username, // Using username as name for simplicity in this prototype
+    username: pendingSignupData.username,
+    email: pendingSignupData.email,
+    role: 'applicant',
+    dept: pendingSignupData.type === 'psu_member' ? 'PSU Community' : 'External',
+    status: 'Active',
+    dateCreated: new Date().toISOString().split('T')[0]
+  };
+  
+  systemUsers.push(newUser);
+  
+  // AUTOMATIC LOGIN
+  isLoggedIn = true;
+  currentRole = 'applicant'; // Standard applicant role
+  updateTopbarRole();
+  
+  showToast(`Account verified! Welcome, ${pendingSignupData.username}. Logging you in...`);
+  
+  // Reset and navigate to Dashboard
+  pendingSignupData = null;
+  navigateTo(getDefaultDashboardPage(currentRole));
+};
+
+window.signupOtpAutoFocus = function(el) {
+  if (el.value.length === 1 && el.nextElementSibling) {
+    el.nextElementSibling.focus();
+  }
+};
+
+window.signupOtpBackspace = function(e, el) {
+  if (e.key === "Backspace" && el.value === "" && el.previousElementSibling) {
+    el.previousElementSibling.focus();
+  }
+};
+
+window.resendSignupOtp = function() {
+  showToast("A new verification code has been sent to your email.");
+};
+
+function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById("loginEmail").value;
+  const pass = document.getElementById("loginPassword").value;
+  let valid = true;
+
+  if (!email) {
+    showError("loginEmailError", "Email is required");
+    valid = false;
+  } else {
+    hideError("loginEmailError");
+  }
+  if (!pass) {
+    showError("loginPasswordError", "Password is required");
+    valid = false;
+  } else if (pass.length < 3) {
+    showError("loginPasswordError", "Password too short");
+    valid = false;
+  } else {
+    hideError("loginPasswordError");
+  }
+
+  if (!valid) return;
+
+  // Show MFA OTP verification screen
+  const loginPage = document.getElementById("page-login");
+  if (loginPage) {
+    loginPage.innerHTML = `
+      <div class="login-container" style="animation: fadeIn 0.4s ease-out;">
+        <div class="login-card">
+          <div style="text-align:center; margin-bottom:32px;">
+            <div style="width:72px; height:72px; border-radius:50%; background:linear-gradient(135deg, var(--gold), var(--gold-dark)); display:inline-flex; align-items:center; justify-content:center; margin-bottom:20px; box-shadow:0 8px 24px rgba(255,127,80,0.3);">
+              <i class="fa-solid fa-shield-halved" style="font-size:1.8rem; color:white;"></i>
+            </div>
+            <h2 style="font-size:1.5rem; font-weight:800; color:var(--navy); margin-bottom:8px;">Two-Factor Authentication</h2>
+            <p style="color:var(--gray-500); font-size:.9rem; line-height:1.5;">A 6-digit verification code has been sent to<br><strong style="color:var(--navy)">${email}</strong></p>
+          </div>
+          <div class="otp-inputs" style="display:flex; justify-content:center; gap:12px; margin-bottom:28px;">
+            <input type="text" maxlength="1" class="otp-box" oninput="otpAutoFocus(this)" onkeydown="otpBackspace(event, this)" autofocus />
+            <input type="text" maxlength="1" class="otp-box" oninput="otpAutoFocus(this)" onkeydown="otpBackspace(event, this)" />
+            <input type="text" maxlength="1" class="otp-box" oninput="otpAutoFocus(this)" onkeydown="otpBackspace(event, this)" />
+            <input type="text" maxlength="1" class="otp-box" oninput="otpAutoFocus(this)" onkeydown="otpBackspace(event, this)" />
+            <input type="text" maxlength="1" class="otp-box" oninput="otpAutoFocus(this)" onkeydown="otpBackspace(event, this)" />
+            <input type="text" maxlength="1" class="otp-box" oninput="otpAutoFocus(this)" onkeydown="otpBackspace(event, this)" />
+          </div>
+          <button class="btn btn-primary btn-block" onclick="verifyOtp()" style="margin-bottom:16px; padding:14px;"><i class="fa-solid fa-check-double"></i> Verify & Login</button>
+          <div style="text-align:center;">
+            <p style="font-size:.85rem; color:var(--gray-400); margin-bottom:8px;">Didn't receive a code?</p>
+            <button onclick="showToast('A new code has been sent to your email.')" style="background:none; border:none; color:var(--gold-dark); font-weight:600; cursor:pointer; font-size:.85rem;">Resend Code</button>
+            <span style="color:var(--gray-300); margin:0 8px;">|</span>
+            <button onclick="navigateTo('login')" style="background:none; border:none; color:var(--gray-500); cursor:pointer; font-size:.85rem;">Cancel</button>
+          </div>
+          <div style="margin-top:24px; padding:16px; background:var(--gray-50); border-radius:8px; text-align:center; border:1px solid var(--gray-200);">
+            <p style="font-size:.75rem; color:var(--gray-400);"><i class="fa-solid fa-info-circle" style="color:var(--blue); margin-right:4px;"></i> <strong>Demo Mode:</strong> Enter any 6 digits to proceed.</p>
+          </div>
+        </div>
+      </div>`;
+  }
+}
+
+window.otpAutoFocus = function (el) {
+  if (el.value.length === 1 && el.nextElementSibling) {
+    el.nextElementSibling.focus();
+  }
+};
+
+window.otpBackspace = function (e, el) {
+  if (e.key === "Backspace" && el.value === "" && el.previousElementSibling) {
+    el.previousElementSibling.focus();
+  }
+};
+
+window.verifyOtp = function () {
+  const boxes = document.querySelectorAll(".otp-box");
+  const code = Array.from(boxes)
+    .map((b) => b.value)
+    .join("");
+  if (code.length < 6) {
+    showToast("Please enter the full 6-digit code.");
+    return;
+  }
+
+  isLoggedIn = true;
+  currentRole = normalizeRole(selectedLoginRole);
+  updateTopbarRole();
+  navigateTo(getDefaultDashboardPage(currentRole));
+
+  showToast("MFA verified — Successfully logged in!");
+};
+
+function logout() {
+  isLoggedIn = false;
+  currentRole = "applicant";
+  selectedLoginRole = "client";
+  navigateTo("landing");
+  showToast("Logged out successfully");
+}
+
+function handleMarketplaceAccess() {
+  if (isLoggedIn) {
+    navigateTo('marketplace-dash');
+  } else {
+    showToast("Please login or sign up first to access the full marketplace.", "warning");
+    navigateTo('login');
+  }
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.add("show");
+  el.previousElementSibling
+    ?.querySelector("input")
+    ?.classList.add("input-error");
+}
+function hideError(id) {
+  const el = document.getElementById(id);
+  el.classList.remove("show");
+  el.previousElementSibling
+    ?.querySelector("input")
+    ?.classList.remove("input-error");
+}
+
+// ===== ROLE TOGGLE =====
+// Merged with the main switchRole at the bottom to avoid redeclaration issues.
+
+function toggleRole() {
+  const roles = ["applicant", "reviewer", "superadmin"];
+  const currentNorm = normalizeRole(currentRole);
+  let idx = roles.indexOf(currentNorm);
+  const nextRole = roles[(idx + 1) % roles.length];
+  switchRole(nextRole);
+}
+
+function updateTopbarRole() {
+  const pubSelect = document.getElementById("publicRoleSelect");
+  const topSelect = document.getElementById("topbarRoleSelect");
+  const normRole = normalizeRole(currentRole);
+
+  let uiRole = normRole;
+  if (normRole === "reviewer") uiRole = "evaluator";
+
+  if (pubSelect) pubSelect.value = uiRole;
+  if (topSelect) topSelect.value = uiRole;
+
+  const user = getCurrentUser();
+  const userName = user?.name || "User";
+  const userRole = getRoleMeta(currentRole).label;
+
+  const els = {
+    topbarUserName: userName,
+    sidebarUserName: userName,
+    sidebarUserRole: userRole,
+    dropdownFullUserName: userName,
+  };
+
+  for (const [id, val] of Object.entries(els)) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
+  const roleLabel = document.querySelector(".user-role-label");
+  if (roleLabel) {
+    roleLabel.textContent = userRole + " Portal";
+  }
+}
+
+// ===== SIDEBAR =====
+function toggleSidebar() {
+  const sb = document.getElementById("sidebar");
+  if (window.innerWidth <= 768) {
+    sb.classList.toggle("mobile-open");
+  } else {
+    sidebarCollapsed = !sidebarCollapsed;
+    sb.classList.toggle("collapsed");
+    document.getElementById("dashboard-topbar").style.left = sidebarCollapsed
+      ? "var(--sidebar-collapsed-w)"
+      : "var(--sidebar-w)";
+  }
+}
+
+function toggleMobileMenu() {
+  document.getElementById("navLinks").classList.toggle("open");
+}
+
+function renderSidebar() {
+  const nav = document.getElementById("sidebarNav");
+  if (!nav) return;
+
+  const menuMap = {
+    superadmin: [
+      { page: "admin-dashboard", icon: "fa-chart-line", text: "Dashboard" },
+      { page: "admin-submissions", icon: "fa-inbox", text: "All Submissions" },
+      { page: "admin-records", icon: "fa-folder-open", text: "IP Records" },
+      { page: "admin-marketplace", icon: "fa-store", text: "Market Listing" },
+      { page: "admin-users", icon: "fa-users", text: "User Manager" },
+      { page: "create-account", icon: "fa-user-plus", text: "Create Account" },
+      { page: "audit-log", icon: "fa-clipboard-list", text: "Audit Log" },
+      {
+        page: "role-permissions",
+        icon: "fa-shield-halved",
+        text: "Permissions",
+      },
+      { page: "admin-settings", icon: "fa-gear", text: "System Config" },
+      { page: "admin-announcements", icon: "fa-bullhorn", text: "Announcements" },
+      { page: "user-profile", icon: "fa-user", text: "Profile" },
+    ],
+
+    reviewer: [
+      { page: "admin-dashboard", icon: "fa-microscope", text: "Specialist Hub" },
+      { page: "admin-submissions", icon: "fa-inbox", text: "Assigned Cases" },
+      { page: "user-profile", icon: "fa-user", text: "Profile" },
+    ],
+    applicant: [
+      { page: "user-dashboard", icon: "fa-house", text: "Home" },
+      { page: "user-submissions", icon: "fa-file-lines", text: "My Cases" },
+      { page: "forms-dash", icon: "fa-folder-open", text: "Forms" },
+      { page: "ip-guidelines", icon: "fa-book-open", text: "IP Guidelines" },
+      { page: "marketplace-dash", icon: "fa-shop", text: "Marketplace" },
+      { page: "notifications", icon: "fa-bell", text: "Notification" },
+      { page: "user-profile", icon: "fa-user", text: "Profile" },
+    ],
+  };
+
+  const isApplicant = normalizeRole(currentRole) === "applicant";
+  const menu = menuMap[normalizeRole(currentRole)] || menuMap.applicant;
+  const sidebar = document.getElementById("sidebar");
+
+  const topNav = document.getElementById("dashboard-top-nav");
+
+  if (isApplicant) {
+    document.body.classList.add("top-nav-layout");
+    
+    // Clear the sidebar navigation
+    nav.innerHTML = "";
+
+    // Separate primary, main, and footer items for horizontal nav
+    const footerPages = ['notifications', 'user-profile', 'logout'];
+    const mainItems = menu.filter(i => !footerPages.includes(i.page));
+
+    if (topNav) {
+      topNav.innerHTML = `
+        ${mainItems.map(m => `
+          <a href="#" onclick="navigateTo('${m.page}')" data-page="${m.page}" class="top-nav-link">${m.text === "Dashboard" ? "Home" : m.text}</a>
+        `).join('')}
+      `;
+    }
+  } else {
+    // Normal Sidebar Nav for Admin/Reviewer
+    document.body.classList.remove("top-nav-layout");
+    if (topNav) topNav.innerHTML = "";
+    nav.innerHTML = menu
+      .map(
+        (m) => `
+      <a href="#" onclick="navigateTo('${m.page}')" data-page="${m.page}">
+        <i class="fa-solid ${m.icon}"></i>
+        <span class="nav-text">${m.text}</span>
+      </a>
+    `,
+      )
+      .join("");
+  }
+
+  const mainContent = document.getElementById("main-content");
+  const topbar = document.getElementById("dashboard-topbar");
+  const sidebarToggle = document.querySelector(".sidebar-toggle");
+  const bottomNav = document.querySelector(".bottom-nav");
+
+  if (isApplicant) {
+    if (sidebar) sidebar.style.display = "none";
+    if (mainContent) mainContent.style.marginLeft = "0";
+    if (topbar) {
+      topbar.style.left = "0";
+      topbar.style.display = "flex";
+    }
+    if (sidebarToggle) sidebarToggle.style.display = "none";
+    if (bottomNav) bottomNav.style.display = "none";
+    document.body.classList.add("top-nav-layout");
+    document.body.classList.remove("compact-layout");
+  } else {
+    // Normal Sidebar handling for Reviewer/Admin
+    if (sidebar) {
+      sidebar.style.display = "flex";
+      sidebar.style.width = "var(--sidebar-w, 260px)";
+      sidebar.classList.remove("canva-mode");
+    }
+    if (mainContent) mainContent.style.marginLeft = "var(--sidebar-w, 260px)";
+    if (topbar) {
+      topbar.style.left = "var(--sidebar-w, 260px)";
+      topbar.style.display = "flex";
+    }
+    if (sidebarToggle) sidebarToggle.style.display = "block";
+    if (bottomNav) bottomNav.style.display = "none"; // Admin/Reviewer usually don't have bottom nav in this design
+    document.body.classList.remove("top-nav-layout");
+    document.body.classList.remove("compact-layout");
+  }
+}
+
+const REQUIRED_DOCUMENTS_BY_TYPE = {
+  patent: [
+    { key: "patent-application-form", name: "Patent Application Form (PSU-IPO-PAT-01)", type: "Required" },
+    { key: "invention-disclosure-statement", name: "Invention Disclosure Statement", type: "Required" },
+    { key: "technical-drawings-diagrams", name: "Technical Drawings / Diagrams", type: "Required" },
+    { key: "abstract", name: "Abstract", type: "Required" },
+    { key: "claims-statement", name: "Claims Statement", type: "Required" },
+  ],
+  trademark: [
+    { key: "trademark-application-form", name: "Trademark Application Form (PSU-IPO-TM-01)", type: "Required" },
+    { key: "mark-specimen-logo-file", name: "Mark Specimen / Logo File (300+ DPI)", type: "Required" },
+    { key: "goods-services-statement", name: "Statement of Goods / Services", type: "Required" },
+  ],
+  copyright: [
+    { key: "copyright-registration-form", name: "Copyright Registration Form (PSU-IPO-CR-01)", type: "Required" },
+    { key: "complete-copy-of-the-work", name: "Complete Copy of the Work", type: "Required" },
+    { key: "valid-philippine-id", name: "Valid Philippine ID (Digitized)", type: "Required" },
+  ],
+  utility: [
+    { key: "utility-model-application-form", name: "Utility Model Application Form (IPOPHL Form 200)", type: "Required" },
+    { key: "technical-description", name: "Specification / Technical Description", type: "Required" },
+    { key: "drawings-illustrations", name: "Drawings / Illustrations", type: "Required" },
+    { key: "claims-statement", name: "Claims Statement / Abstract", type: "Required" },
+  ],
+  industrial: [
+    { key: "industrial-design-application-form", name: "Industrial Design Application Form (IPOPHL Form 300)", type: "Required" },
+    { key: "design-representations", name: "Design Representations / Drawings", type: "Required" },
+    { key: "description-of-design", name: "Specification / Description of Design", type: "Required" },
+  ],
+};
+
+const FORM_GUIDE_STEPS = {
+  patent: [
+    "Complete the applicant and invention details.",
+    "Review the required patent documents before uploading.",
+    "Upload one file for each listed requirement.",
+    "Submit for evaluator review and track the validation status.",
+  ],
+  trademark: [
+    "Complete the applicant and mark details.",
+    "Prepare the exact trademark filing requirements.",
+    "Upload one file for each listed requirement.",
+    "Submit for evaluator review and wait for validation or payment request.",
+  ],
+  copyright: [
+    "Complete the applicant and work details.",
+    "Prepare the copyright filing packet.",
+    "Upload one file for each listed requirement.",
+    "Submit for evaluator review and track the current status.",
+  ],
+  utility: [
+    "Complete the applicant and utility model details.",
+    "Prepare the technical requirement set.",
+    "Upload one file for each listed requirement.",
+    "Submit for evaluator review and track the validation result.",
+  ],
+  industrial: [
+    "Complete the applicant and design details.",
+    "Prepare the design requirement set.",
+    "Upload one file for each listed requirement.",
+    "Submit for evaluator review and follow the guided status updates.",
+  ],
+};
+
+const APPLICANT_VISIBLE_STATUSES = [
+  "Pending",
+  "Under Review",
+  "Validated",
+  "Payment Requested",
+];
+
+function getRequiredDocumentsForType(formType = currentFormType) {
+  return REQUIRED_DOCUMENTS_BY_TYPE[formType] || REQUIRED_DOCUMENTS_BY_TYPE.patent;
+}
+
+function getRequiredDocumentCount(formType = currentFormType) {
+  return getRequiredDocumentsForType(formType).filter((doc) => doc.type === "Required").length;
+}
+
+function ensureRequirementUploads(data = wizardData) {
+  if (!data.requirementUploads) {
+    data.requirementUploads = {};
+  }
+  return data.requirementUploads;
+}
+
+function getRequirementUploadEntries(formType = currentFormType, data = wizardData) {
+  const uploads = ensureRequirementUploads(data);
+  return getRequiredDocumentsForType(formType).map((doc) => ({
+    doc,
+    key: doc.key,
+    file: uploads[doc.key] || null,
+  }));
+}
+
+function syncRequirementUploadsToFiles(formType = currentFormType, data = wizardData) {
+  data.files = getRequirementUploadEntries(formType, data)
+    .filter((entry) => entry.file)
+    .map((entry) => ({
+      ...entry.file,
+      requirementName: entry.doc.name,
+      required: entry.doc.type === "Required",
+    }));
+}
+
+function getUploadedRequiredCount(formType = currentFormType, data = wizardData) {
+  return getRequirementUploadEntries(formType, data).filter(
+    (entry) => entry.doc.type === "Required" && entry.file,
+  ).length;
+}
+
+function getFormTypeKeyFromSubmissionType(type = "") {
+  const normalized = String(type || "")
+    .trim()
+    .toLowerCase();
+  const map = {
+    patent: "patent",
+    trademark: "trademark",
+    copyright: "copyright",
+    "utility model": "utility",
+    utility: "utility",
+    "industrial design": "industrial",
+    industrial: "industrial",
+  };
+  return map[normalized] || normalized || currentFormType || "patent";
+}
+
+function getPaymentProofFile(data = wizardData) {
+  return data.depositFile || data.paymentProofFile || null;
+}
+
+function renderConditionalPaymentUploadPanel(
+  data = wizardData,
+  {
+    inputId = "depositInput",
+    onChange = "handleDepositUpload(this)",
+    infoOnly = false,
+  } = {},
+) {
+  const paymentRequested = data.paymentRequested === true;
+  const paymentFile = getPaymentProofFile(data);
+
+  if (!paymentRequested) {
+    return `
+      <div style="padding:18px 20px; background:rgba(59,130,246,0.06); border:1px solid rgba(59,130,246,0.14); border-radius:14px; display:flex; gap:12px; align-items:flex-start;">
+        <i class="fa-solid fa-circle-info" style="color:#2563eb; margin-top:2px;"></i>
+        <div>
+          <div style="font-size:0.9rem; font-weight:700; color:var(--navy);">Upload Proof of Payment</div>
+          <div style="font-size:0.82rem; color:var(--gray-500); line-height:1.6; margin-top:4px;">
+            Hidden by default. This upload appears only when an evaluator requests payment after reviewing your application.
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const statusMarkup = paymentFile
+    ? `
+      <div style="margin-top:12px; padding:12px 14px; background:rgba(22,163,74,0.06); border:1px solid rgba(22,163,74,0.2); border-radius:10px; display:flex; align-items:center; gap:10px;">
+        <i class="fa-solid fa-circle-check" style="color:var(--green);"></i>
+        <div style="flex:1;">
+          <div style="font-size:0.88rem; font-weight:700; color:var(--navy);">${escapeHtml(paymentFile.name)}</div>
+          <div style="font-size:0.76rem; color:var(--gray-400);">Proof uploaded and awaiting evaluator verification.</div>
+        </div>
+        <span class="badge badge-review" style="font-size:0.66rem;">AWAITING REVIEW</span>
+      </div>
+    `
+    : "";
+
+  if (infoOnly) {
+    return `
+      <div style="padding:18px 20px; background:rgba(255,127,80,0.05); border:1px solid rgba(255,127,80,0.18); border-radius:14px;">
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <i class="fa-solid fa-receipt" style="color:var(--gold-dark); margin-top:2px;"></i>
+          <div>
+            <div style="font-size:0.9rem; font-weight:700; color:var(--navy);">Payment Requested</div>
+            <div style="font-size:0.82rem; color:var(--gray-500); line-height:1.6; margin-top:4px;">
+              The evaluator has requested payment for this application. Upload proof of payment to continue the review cycle.
+            </div>
+          </div>
+        </div>
+        ${statusMarkup}
+      </div>
+    `;
+  }
+
+  return `
+    <div style="border:1.5px dashed var(--gold); border-radius:16px; padding:22px; background:rgba(255,127,80,0.04);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
+        <div>
+          <h4 style="font-size:0.95rem; color:var(--navy); margin:0 0 6px;"><i class="fa-solid fa-receipt" style="color:var(--gold); margin-right:8px;"></i> Upload Proof of Payment</h4>
+          <p style="font-size:0.82rem; color:var(--gray-500); margin:0; line-height:1.6;">
+            Payment was requested by the evaluator. Upload the receipt or proof of payment to move this case forward.
+          </p>
+        </div>
+        <button type="button" class="btn ${paymentFile ? "btn-outline-navy" : "btn-primary"} btn-sm" onclick="document.getElementById('${inputId}').click()">
+          <i class="fa-solid fa-${paymentFile ? "arrows-rotate" : "upload"}"></i> ${paymentFile ? "Replace Proof" : "Choose File"}
+        </button>
+      </div>
+      <input type="file" id="${inputId}" style="display:none" accept=".jpg,.jpeg,.png,.pdf" onchange="${onChange}" />
+      ${statusMarkup}
+    </div>
+  `;
+}
+
+function renderRequirementChecklistPanel(
+  formType = currentFormType,
+  { data = wizardData, compact = false } = {},
+) {
+  const entries = getRequirementUploadEntries(formType, data);
+  const containerStyle = compact
+    ? "display:flex; flex-direction:column; gap:10px;"
+    : "display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;";
+
+  return `
+    <div style="${containerStyle}">
+      ${entries.map((entry) => {
+        const uploaded = Boolean(entry.file);
+        return `
+          <div style="font-size:${compact ? "0.78rem" : "0.82rem"}; color:var(--gray-600); display:flex; align-items:flex-start; gap:10px; padding:${compact ? "10px 12px" : "10px"}; background:white; border-radius:10px; border:1px solid ${uploaded ? "rgba(34,197,94,0.18)" : "var(--gray-50)"};">
+            <i class="fa-solid fa-${uploaded ? "circle-check" : "circle"}" style="color:${uploaded ? "var(--green)" : "var(--gray-300)"}; font-size:0.8rem; margin-top:3px;"></i>
+            <div style="flex:1; min-width:0;">
+              <div style="font-weight:600; color:var(--navy); line-height:1.45;">${entry.doc.name}</div>
+              ${entry.file ? `<div style="font-size:0.72rem; color:var(--gray-400); margin-top:4px;">${entry.file.name}</div>` : ""}
+            </div>
+            <span style="font-size:0.65rem; font-weight:800; color:${entry.doc.type === "Required" ? "var(--red)" : "var(--gray-400)"}; text-transform:uppercase; white-space:nowrap;">${entry.doc.type}</span>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function renderDynamicRequirementUploaders(formType = currentFormType) {
+  return `
+    <div style="display:grid; gap:14px;">
+      ${getRequirementUploadEntries(formType).map((entry) => {
+        const inputId = `req-upload-${formType}-${entry.key}`;
+        return `
+          <div style="border:1.5px solid ${entry.file ? "rgba(34,197,94,0.2)" : "var(--gray-200)"}; background:${entry.file ? "rgba(34,197,94,0.04)" : "white"}; border-radius:16px; padding:18px 20px; display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:240px;">
+              <div style="font-size:0.9rem; font-weight:700; color:var(--navy); line-height:1.45;">Upload a file for ${entry.doc.name}</div>
+              <div style="font-size:0.78rem; color:var(--gray-500); margin-top:6px;">
+                ${entry.file ? `${entry.file.name} • ${(entry.file.size / 1024).toFixed(1)} KB` : "Accepted formats: PDF, DOCX, JPG, PNG"}
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px;">
+              ${
+                entry.file
+                  ? '<span class="badge badge-approved" style="font-size:0.68rem;">UPLOADED</span>'
+                  : `<span class="badge ${entry.doc.type === "Required" ? "badge-pending" : "badge-review"}" style="font-size:0.68rem;">${entry.doc.type.toUpperCase()}</span>`
+              }
+              <button type="button" class="btn ${entry.file ? "btn-outline-navy" : "btn-primary"} btn-sm" onclick="document.getElementById('${inputId}').click()">
+                <i class="fa-solid fa-${entry.file ? "arrows-rotate" : "upload"}"></i> ${entry.file ? "Replace File" : "Choose File"}
+              </button>
+              <input type="file" id="${inputId}" style="display:none" onchange="handleRequirementUpload('${entry.key}', this, '${formType}')" />
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function renderApplicantStatusLegend(activeStatus = "Pending") {
+  const activeIndex = APPLICANT_VISIBLE_STATUSES.indexOf(activeStatus);
+  const isApproved = activeStatus === "Approved";
+  return `
+    <div style="display:grid; gap:10px;">
+      ${APPLICANT_VISIBLE_STATUSES.map((status, index) => {
+        const completed = isApproved || (activeIndex >= 0 && index < activeIndex);
+        const current = !isApproved && index === activeIndex;
+        return `
+          <div style="display:flex; align-items:center; gap:10px; font-size:0.82rem; color:${current ? "var(--navy)" : "var(--gray-600)"};">
+            <span style="width:22px; height:22px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:${completed ? "var(--green)" : current ? "var(--gold)" : "var(--gray-100)"}; color:${completed || current ? "white" : "var(--gray-500)"}; font-size:0.7rem; font-weight:800; flex-shrink:0;">
+              ${completed ? '<i class="fa-solid fa-check"></i>' : index + 1}
+            </span>
+            <span style="font-weight:${current ? "700" : "600"};">${status}</span>
+          </div>
+        `;
+      }).join("")}
+      ${
+        activeStatus === "Approved"
+          ? `<div style="padding-top:6px; font-size:0.76rem; color:var(--green); font-weight:700;">Approved after validation and any requested payment review.</div>`
+          : ""
+      }
+    </div>
+  `;
+}
+
+function renderFilingHub() {
+  const options = [
+    { id: 'patent-form', typeKey: 'patent', title: 'Patent', icon: 'fa-lightbulb', desc: 'Inventions and technical solutions that are new and useful.', time: '12-18 mos' },
+    { id: 'trademark-form', typeKey: 'trademark', title: 'Trademark', icon: 'fa-stamp', desc: 'Protect your brand identity, logos, and business marks.', time: '6-12 mos' },
+    { id: 'copyright-form', typeKey: 'copyright', title: 'Copyright', icon: 'fa-copyright', desc: 'Original literary, artistic, and creative works.', time: '1-3 mos' },
+    { id: 'utility-form', typeKey: 'utility', title: 'Utility Model', icon: 'fa-gears', desc: 'Practical improvements or new technical solutions.', time: '6-10 mos' },
+    { id: 'industrial-form', typeKey: 'industrial', title: 'Industrial Design', icon: 'fa-pen-nib', desc: 'The aesthetic and ornamental aspect of a product.', time: '6-10 mos' }
+  ];
+
+  return `
+    ${renderBackNav()}
+    <div class="page-header">
+      <h1>New IP Submission</h1>
+      <p>Select the protective lane that best suits your creation to begin the pre-filing process.</p>
+    </div>
+
+    <div class="filing-hub-grid">
+      ${options.map(opt => `
+        <div class="filing-card" onclick="showSubmissionMethodModal('${opt.id}')">
+          <div class="filing-card-icon"><i class="fa-solid ${opt.icon}"></i></div>
+          <h3 style="color:var(--navy); font-weight:800; margin-bottom:8px;">${opt.title}</h3>
+          <p style="color:var(--gray-500); font-size:0.88rem; line-height:1.5; margin-bottom:16px;">${opt.desc}</p>
+          
+          <div class="filing-badge-group">
+            <span class="filing-badge badge-docs"><i class="fa-solid fa-file-invoice"></i> ${getRequiredDocumentCount(opt.typeKey)} Docs</span>
+            <span class="filing-badge badge-time"><i class="fa-solid fa-clock"></i> ${opt.time}</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div style="margin-top:48px; padding:32px; background:white; border-radius:16px; border:1px solid var(--gray-100); display:flex; gap:24px; align-items:center;">
+      <div style="width:64px; height:64px; border-radius:50%; background:var(--gold-light); color:var(--gold-dark); display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0;">
+        <i class="fa-solid fa-circle-question"></i>
+      </div>
+      <div>
+        <h4 style="color:var(--navy); margin-bottom:4px;">Not sure which IP type to choose?</h4>
+        <p style="color:var(--gray-500); font-size:0.95rem;">Check our <a href="#" onclick="navigateTo('ip-guidelines')" style="color:var(--gold-dark); font-weight:700; text-decoration:underline;">IP Guidelines</a> or schedule a quick consultation with a PITBI counselor.</p>
+      </div>
+    </div>
+  `;
+}
+
+function updateActiveNavLinks(page) {
+  // Update normal sidebar links
+  document.querySelectorAll(".sidebar-nav a").forEach((a) => {
+    a.classList.toggle("active", a.dataset.page === page);
+  });
+
+  // Update top nav links (Applicant Layout)
+  document.querySelectorAll(".top-nav-link").forEach((a) => {
+    a.classList.toggle("active", a.dataset.page === page);
+  });
+
+  // Update canva-style links
+  document.querySelectorAll(".canva-nav-item").forEach((a) => {
+    a.classList.toggle("active", a.dataset.page === page);
+  });
+}
+// ===== RENDER DASHBOARD CONTENT =====
+function renderDashboardContent(page) {
+  const mc = document.getElementById("main-content");
+  if (!mc) return;
+
+  // Clear previous content and ensure visibility
+  mc.style.display = "block";
+  mc.innerHTML = ""; 
+
+  try {
+    switch (page) {
+      case "user-dashboard":
+        mc.innerHTML = renderUserDashboard();
+        break;
+    case "filing-hub":
+      mc.innerHTML = renderFilingHub();
+      break;
+      case "admin-dashboard":
+        mc.innerHTML = renderAdminDashboard();
+        setTimeout(() => initCharts(), 1000); // Wait a bit longer for DOM to settle
+        break;
+    case "admin-submissions":
+      mc.innerHTML = renderAdminSubmissionsPage();
+      break;
+    case "admin-search":
+      mc.innerHTML = renderAdminSubmissionsPage();
+      break;
+    case "patent-form":
+      currentWizardStep = 1;
+      currentFormType = "patent";
+      if (submissionMethod !== "upload") {
+        submissionMethod = "online";
+      }
+      mc.innerHTML = renderFormWizard("Patent Application");
+      break;
+    case "trademark-form":
+      currentWizardStep = 1;
+      currentFormType = "trademark";
+      mc.innerHTML = renderFormWizard("Trademark Application");
+      break;
+    case "copyright-form":
+      currentWizardStep = 1;
+      currentFormType = "copyright";
+      mc.innerHTML = renderFormWizard("Copyright Registration");
+      break;
+    case "utility-form":
+      currentWizardStep = 1;
+      currentFormType = "utility";
+      mc.innerHTML = renderFormWizard("Utility Model Application");
+      break;
+    case "industrial-form":
+      currentWizardStep = 1;
+      currentFormType = "industrial";
+      mc.innerHTML = renderFormWizard("Industrial Design Registration");
+      break;
+    case "submission-detail":
+      mc.innerHTML = renderSubmissionDetail();
+      break;
+    case "marketplace-dash":
+      mc.innerHTML = renderMarketplace();
+      break;
+    case "admin-marketplace":
+      mc.innerHTML = renderAdminMarketplacePage();
+      break;
+    case "audit-log":
+      mc.innerHTML = renderAuditLog();
+      break;
+    case "user-profile":
+      mc.innerHTML = renderProfile();
+      break;
+    case "user-submissions":
+      mc.innerHTML = renderUserSubmissions();
+      break;
+    case "admin-records":
+      mc.innerHTML = renderAdminRecords();
+      break;
+    case "admin-users":
+      mc.innerHTML = renderAdminUsers();
+      break;
+    case "admin-settings":
+      mc.innerHTML = renderAdminSettings();
+      break;
+    case "role-permissions":
+      mc.innerHTML = renderRolePermissions();
+      break;
+    case "create-account":
+      mc.innerHTML = renderCreateAccount();
+      break;
+    case "ip-guidelines":
+      mc.innerHTML = renderIpGuidelines();
+      break;
+    case "forms-dash":
+      mc.innerHTML = renderForms();
+      break;
+    case "faq-dash":
+      mc.innerHTML = renderFaq();
+      break;
+    case "ip-guidelines":
+      mc.innerHTML = renderIpGuidelines();
+      break;
+    case "project-blueprint":
+      mc.innerHTML = renderProjectBlueprint();
+      break;
+    case "admin-announcements":
+      mc.innerHTML = renderAdminAnnouncementsPage();
+      break;
+      default:
+        mc.innerHTML = `
+          <div class="page-header">
+            <h1>Page Not Found</h1>
+            <p>The requested page "<strong>${page}</strong>" does not exist or you don't have permission to view it.</p>
+          </div>
+        `;
+    }
+  } catch (err) {
+    console.error("Dashboard Render Error:", err);
+    mc.innerHTML = `
+      <div style="padding:40px; text-align:center; background:white; border-radius:24px; border: 2px dashed var(--red-bg);">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size:3rem; color:var(--red); margin-bottom:20px;"></i>
+        <h2 style="color:var(--navy);">Oops! Component Rendering Failed</h2>
+        <p style="color:var(--gray-500); margin:12px 0 24px;">Something went wrong while loading the <strong>${page}</strong> view.</p>
+        <button class="btn btn-navy" onclick="location.reload()">Refresh Application</button>
+      </div>
+    `;
+  }
+}
+
+// Badges deduplicated above.
+
+// ===== USER DASHBOARD =====
+function renderUserDashboard() {
+  const currentHour = new Date().getHours();
+  let greeting = "Good Morning";
+  if (currentHour >= 12 && currentHour < 17) greeting = "Good Afternoon";
+  else if (currentHour >= 17) greeting = "Good Evening";
+
+  const user = getCurrentUser();
+  const role = "applicant";
+  const userSubmissions = getVisibleSubmissions(role);
+  const total = userSubmissions.length;
+  const activeReviews = userSubmissions.filter(
+    (s) =>
+      s.status === "Pending" ||
+      s.status === "Under Review" ||
+      s.status === "Validated" ||
+      s.status === "Payment Requested",
+  ).length;
+  const actionRequired = userSubmissions.filter(
+    (s) => s.status === "Awaiting Documents" || s.status === "Payment Requested",
+  ).length;
+  const approved = userSubmissions.filter((s) => s.status === "Approved").length;
+  const drafts = userSubmissions.filter((s) => s.status === "Draft").length;
+  const officialTotal = total - drafts;
+  const recent = userSubmissions.filter(s => s.status !== 'Draft').slice(0, 3);
+
+  // Stats clicking helper
+  window.goToFilteredSubmissions = function(status) {
+    if (typeof userFilterStatus !== 'undefined') {
+      userFilterStatus = status;
+    }
+    navigateTo('user-submissions');
+  };
+
+  return `
+    <div class="dashboard-hero" style="animation: fadeIn 0.6s ease-out;">
+      <div class="hero-bg-accent"></div>
+      <h1>${greeting}, ${user.name}!</h1>
+      <p>Your intellectual property command center is ready. Track your active filings or start a new protective lane for your latest innovation below.</p>
+    </div>
+
+    <div class="quick-actions-grid">
+      <div class="action-card" onclick="navigateTo('filing-hub')">
+        <div class="action-card-icon"><i class="fa-solid fa-rocket"></i></div>
+        <div class="action-card-content">
+          <h3>Register New IP</h3>
+          <p>Begin a new submission for Patent, Trademark, or Copyright.</p>
+        </div>
+        <div class="action-card-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+      </div>
+
+      <div class="action-card" onclick="showToast('Connecting to PSU IP Support...')">
+        <div class="action-card-icon"><i class="fa-solid fa-comments"></i></div>
+        <div class="action-card-content">
+          <h3>Expert Support</h3>
+          <p>Request a consultation with our IP experts.</p>
+        </div>
+        <div class="action-card-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+      </div>
+    </div>
+
+    <div class="page-header" style="margin-bottom: 24px;">
+      <h2 style="font-size:1.4rem; font-weight:800; color:var(--navy);">Quick Stats</h2>
+      <p>Overview of your current workspace status. Click a card to filter your cases.</p>
+    </div>
+
+    <div class="dashboard-stats-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:24px; margin-bottom:40px;">
+      <div class="stat-card" style="background:white; padding:24px; border-radius:16px; border:1px solid var(--gray-100); display:flex; align-items:center; gap:20px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); cursor:pointer; transition: transform 0.2s;" onclick="goToFilteredSubmissions('All')" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">
+        <div style="width:48px; height:48px; border-radius:12px; background:#3b82f615; color:#3b82f6; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">
+          <i class="fa-solid fa-box-open"></i>
+        </div>
+        <div>
+          <div style="font-size:1.8rem; font-weight:800; color:var(--navy); line-height:1;">${officialTotal}</div>
+          <div style="font-size:0.85rem; color:var(--gray-500); font-weight:500; margin-top:4px;">Total Applications</div>
+        </div>
+      </div>
+
+      <div class="stat-card" style="background:white; padding:24px; border-radius:16px; border:1px solid var(--gray-100); display:flex; align-items:center; gap:20px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); cursor:pointer; transition: transform 0.2s;" onclick="goToFilteredSubmissions('Under Review')" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">
+        <div style="width:48px; height:48px; border-radius:12px; background:#f59e0b15; color:#f59e0b; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">
+          <i class="fa-solid fa-hourglass-half"></i>
+        </div>
+        <div>
+          <div style="font-size:1.8rem; font-weight:800; color:var(--navy); line-height:1;">${activeReviews}</div>
+          <div style="font-size:0.85rem; color:var(--gray-500); font-weight:500; margin-top:4px;">In Review</div>
+        </div>
+      </div>
+
+      <div class="stat-card" style="background:white; padding:24px; border-radius:16px; border:1px solid var(--gray-100); display:flex; align-items:center; gap:20px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); cursor:pointer; transition: transform 0.2s;" onclick="goToFilteredSubmissions('Draft')" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">
+        <div style="width:48px; height:48px; border-radius:12px; background:#64748b15; color:#64748b; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">
+          <i class="fa-solid fa-file-pen"></i>
+        </div>
+        <div>
+          <div style="font-size:1.8rem; font-weight:800; color:var(--navy); line-height:1;">${drafts}</div>
+          <div style="font-size:0.85rem; color:var(--gray-500); font-weight:500; margin-top:4px;">Saved Drafts</div>
+        </div>
+      </div>
+
+      <div class="stat-card" style="background:white; padding:24px; border-radius:16px; border:1px solid var(--gray-100); display:flex; align-items:center; gap:20px; box-shadow:0 10px 20px -10px rgba(239,68,68,0.2); cursor:pointer; transition: transform 0.2s; border-left: 4px solid #ef4444;" onclick="goToFilteredSubmissions('ActionRequired')" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">
+        <div style="width:48px; height:48px; border-radius:12px; background:#ef444415; color:#ef4444; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">
+          <i class="fa-solid fa-circle-exclamation"></i>
+        </div>
+        <div>
+          <div style="font-size:1.8rem; font-weight:800; color:#ef4444; line-height:1;">${actionRequired}</div>
+          <div style="font-size:0.85rem; color:var(--gray-500); font-weight:600; margin-top:4px;">Action Required</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-section" style="background:white; border-radius:16px; border:1px solid var(--gray-100); padding:24px; box-shadow:0 10px 30px rgba(0,0,0,0.02); margin-bottom: 24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:1.1rem; font-weight:800; color:var(--navy); display:flex; align-items:center; gap:8px;">
+          <i class="fa-solid fa-bullhorn" style="color:var(--gold);"></i> News & Announcements
+        </h3>
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+        ${announcements.slice(0, 3).map(a => `
+          <div class="bulletin-item" onclick="showAnnouncementModal(${a.id})" style="padding:16px; background:var(--gray-50); border-radius:12px; cursor:pointer; transition:all 0.2s ease; border:1.5px solid transparent;" onmouseover="this.style.borderColor='var(--gold-light)'; this.style.background='white'; this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='transparent'; this.style.background='var(--gray-50)'; this.style.transform='translateY(0)'">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="ann-badge ${a.category.toLowerCase()}" style="font-size:0.65rem; padding:4px 8px;">${a.category}</span>
+              <span style="font-size:0.75rem; color:var(--gray-400); font-weight:600;">${a.date}</span>
+            </div>
+            <h4 style="font-size:0.9rem; font-weight:700; color:var(--navy); margin-bottom:4px; line-height:1.4;">${a.title}</h4>
+            <p style="font-size:0.8rem; color:var(--gray-500); line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${a.content}</p>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="dashboard-section" style="background:white; border-radius:16px; border:1px solid var(--gray-100); padding:24px; box-shadow:0 10px 30px rgba(0,0,0,0.02);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+        <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Recent Submissions</h3>
+        <button class="btn-text" onclick="navigateTo('user-submissions')" style="color:var(--gold-dark); font-weight:700; background:none; border:none; cursor:pointer;">View All <i class="fa-solid fa-circle-arrow-right" style="margin-left:4px;"></i></button>
+      </div>
+      
+      <div class="table-container">
+        ${
+          recent.length
+            ? `
+          <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+            <thead>
+              <tr style="text-align:left; border-bottom:1px solid var(--gray-100);">
+                <th style="padding:16px; color:var(--gray-500); font-weight:600;">Reference No.</th>
+                <th style="padding:16px; color:var(--gray-500); font-weight:600;">Type</th>
+                <th style="padding:16px; color:var(--gray-500); font-weight:600;">Title</th>
+                <th style="padding:16px; color:var(--gray-500); font-weight:600;">Date Submitted</th>
+                <th style="padding:16px; color:var(--gray-500); font-weight:600;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${recent
+                .map(
+                  (s) => `
+                <tr style="border-bottom:1px solid var(--gray-50); cursor:pointer; transition: background 0.2s;" onclick="viewSubmission('${s.id}')" onmouseover="this.style.background='var(--gray-50)'" onmouseout="this.style.background=''">
+                  <td style="padding:16px; font-weight:700; color:var(--navy);">${s.id}</td>
+                  <td style="padding:16px;">${typeBadge(s.type)}</td>
+                  <td style="padding:16px; font-weight:500; color:var(--gray-700);">${s.title}</td>
+                  <td style="padding:16px; color:var(--gray-500);">${s.date}</td>
+                  <td style="padding:16px;">${statusBadge(s.status)}</td>
+                </tr>`,
+                )
+                .join("")}
+            </tbody>
+          </table>`
+            : `
+          <div style="text-align:center; padding:48px 0;">
+            <div style="width:64px; height:64px; border-radius:50%; background:var(--gray-50); display:inline-flex; align-items:center; justify-content:center; color:var(--gray-300); font-size:1.5rem; margin-bottom:16px;">
+              <i class="fa-solid fa-file-circle-plus"></i>
+            </div>
+            <h4 style="color:var(--navy); margin-bottom:8px;">No submissions found</h4>
+            <p style="color:var(--gray-500); font-size:0.9rem; margin-bottom:20px;">You haven't started any IP applications yet. Protect your first innovation today!</p>
+            <button class="btn btn-primary" onclick="navigateTo('filing-hub')">Register Your First IP</button>
+          </div>`
+        }
+      </div>
+    </div>`;
+}
+
+window.toggleFaq = function (btn) {
+  const item = btn.closest(".faq-item");
+  if (!item) return;
+  const answer = item.querySelector(".faq-a");
+  const wasOpen = item.classList.contains("open");
+
+  // Close others (Accordion behavior)
+  document.querySelectorAll(".faq-item.open").forEach((opened) => {
+    if (opened !== item) {
+      opened.classList.remove("open");
+      const ans = opened.querySelector(".faq-a");
+      if (ans) ans.style.maxHeight = "0px";
+    }
+  });
+
+  // Toggle the current item
+  if (wasOpen) {
+    item.classList.remove("open");
+    if (answer) answer.style.maxHeight = "0px";
+  } else {
+    item.classList.add("open");
+    if (answer) {
+      // Small timeout to ensure the browser has a starting point if it was just reset internally
+      answer.style.maxHeight = answer.scrollHeight + "px";
+    }
+  }
+};
+
+function renderFaq() {
+  const faqData = {
+    patent: [
+      {
+        q: "What is a Patent?",
+        a: "A patent is an exclusive right granted for an invention, which is a product or a process that provides a new way of doing something, or offers a new technical solution to a problem.",
+      },
+      {
+        q: "How long does patent protection last?",
+        a: "Patent protection is granted for a limited period, generally 20 years from the filing date of the application subject to the payment of annual maintenance fees.",
+      },
+      {
+        q: "What can be patented?",
+        a: "An invention can be patented if it is new, involves an inventive step, and is industrially applicable.",
+      },
+      {
+        q: "Is a Philippine patent valid in other countries?",
+        a: "No. Patents are territorial rights. A Philippine patent is only valid within the Philippines.",
+      },
+      {
+        q: "What are the required documents to file a patent?",
+        a: "<strong>Required Documents:</strong><ul style='margin-top:10px; padding-left:20px; line-height: 1.8;'><li>Patent Application Form (PSU-IPO-PAT-01)</li><li>Invention Disclosure Statement</li><li>Technical Drawings / Diagrams</li><li>Abstract (150 words max)</li><li>Claims Statement</li></ul>",
+      },
+    ],
+    trademark: [
+      {
+        q: "What is a Trademark?",
+        a: "A trademark is a tool used to differentiate goods and services from each other. It is a very important marketing tool that makes the public recognize the product or service.",
+      },
+      {
+        q: "What are the requirements for registration?",
+        a: "You need a completed application form, a clear drawing or reproduction of the mark, and payment of the filing fee.",
+      },
+      {
+        q: "How long is a trademark valid?",
+        a: "A trademark registration is valid for 10 years and may be renewed for periods of 10 years as long as the mark remains in commercial use.",
+      },
+      {
+        q: "What are the required documents to file a trademark?",
+        a: "<strong>Required Documents:</strong><ul style='margin-top:10px; padding-left:20px; line-height: 1.8;'><li>Trademark Application Form (PSU-IPO-TM-01)</li><li>Mark Specimen / Logo File (300+ DPI)</li><li>Statement of Goods / Services</li></ul>",
+      },
+    ],
+    copyright: [
+      {
+        q: "What does Copyright protect?",
+        a: "Copyright protects literary, scholarly, scientific and artistic works. It gives the creator the exclusive right to control the use of their work.",
+      },
+      {
+        q: "Is registration required to obtain copyright?",
+        a: "No. Works are protected from the moment of their creation. However, registration provides a public record of your copyright claim and is highly recommended.",
+      },
+      {
+        q: "How does the PSU copyright route move?",
+        a: "The packet first goes to the reviewer for completeness checking, then to Admin for recording and payment-slip or fee-waiver routing, then to the cashier and back to Admin for OR recording before the super admin lane endorses filing with the National Library.",
+      },
+      {
+        q: "How long does copyright last?",
+        a: "Copyright generally lasts for the lifetime of the author plus fifty (50) years after their death.",
+      },
+      {
+        q: "What are the required documents to register a copyright?",
+        a: "<strong>Required Documents:</strong><ul style='margin-top:10px; padding-left:20px; line-height: 1.8;'><li>Copyright Registration Form (PSU-IPO-CR-01)</li><li>Complete Copy of the Work</li><li>Valid Philippine ID (Digitized)</li></ul>",
+      },
+    ],
+    utilityModel: [
+      {
+        q: "What is a Utility Model?",
+        a: "A utility model is an intellectual property right to protect inventions. It is similar to a patent but usually requires less stringent requirements for novelty and does not require an inventive step.",
+      },
+      {
+        q: "What is the difference between a patent and a utility model?",
+        a: "A utility model does not require an 'inventive step' (non-obviousness), making it easier and faster to obtain, but it usually offers a shorter term of protection (typically 7 years without renewal).",
+      },
+      {
+        q: "What are the required documents to file a utility model?",
+        a: "<strong>Required Documents:</strong><ul style='margin-top:10px; padding-left:20px; line-height: 1.8;'><li>Utility Model Application Form</li><li>Technical Description</li><li>Drawings/Illustrations</li><li>Claims Statement</li></ul>",
+      },
+    ],
+    industrialDesign: [
+      {
+        q: "What is an Industrial Design?",
+        a: "An industrial design constitutes the ornamental or aesthetic aspect of an article. It may consist of three-dimensional features, such as the shape or surface, or of two-dimensional features, such as patterns, lines, or color.",
+      },
+      {
+        q: "Why protect industrial designs?",
+        a: "Protecting an industrial design ensures an exclusive right against unauthorized copying or imitation of the design by third parties, protecting the commercial value.",
+      },
+      {
+        q: "How long is the term of protection?",
+        a: "Protection for an industrial design is valid for five (5) years from the filing date, and it may be renewed for not more than two (2) consecutive periods of five (5) years.",
+      },
+      {
+        q: "What are the required documents to register an industrial design?",
+        a: "<strong>Required Documents:</strong><ul style='margin-top:10px; padding-left:20px; line-height: 1.8;'><li>Industrial Design Application Form</li><li>Design Representation (Photos/3D)</li><li>Description of Design</li></ul>",
+      },
+    ],
+  };
+
+  function renderGroup(title, data, icon, gradient) {
+    return `
+      <div class="faq-group glass-panel" style="margin-bottom: 30px; background: #fff; border-radius: 12px; padding: 24px; border: 1px solid var(--gray-200); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+        <div style="display:flex; align-items:center; gap: 15px; margin-bottom: 24px;">
+          <div style="width: 48px; height: 48px; border-radius: 12px; background: ${gradient}; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.4rem; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+            ${icon}
+          </div>
+          <h2 style="color: var(--navy); font-size: 1.4rem; font-weight: 700; margin: 0;">${title}</h2>
+        </div>
+        <div class="faq-list">
+          ${data
+            .map(
+              (item) => `
+            <div class="faq-item">
+              <button onclick="toggleFaq(this)" class="faq-q">
+                <span>${item.q}</span>
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <div class="faq-a">
+                ${item.a}
+              </div>
+            </div>
+          `,
+            )
+            .join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    ${renderBackNav()}
+    <div class="page-header" style="margin-bottom: 40px;">
+      <h1>IP Guidelines & FAQ</h1>
+      <p>Comprehensive answers and official guidelines regarding Intellectual Property protection.</p>
+    </div>
+    
+    <div class="faq-container" style="max-width: 900px; margin: 0 auto; padding-bottom: 50px;">
+      ${renderGroup("Patent Guidelines", faqData.patent, '<i class="fa-solid fa-lightbulb"></i>', "linear-gradient(135deg,#3b82f6,#1d4ed8)")}
+      ${renderGroup("Trademark Information", faqData.trademark, '<i class="fa-solid fa-stamp"></i>', "linear-gradient(135deg,#f59e0b,#d97706)")}
+      ${renderGroup("Copyright Basics", faqData.copyright, '<i class="fa-solid fa-copyright"></i>', "linear-gradient(135deg,#10b981,#059669)")}
+      ${renderGroup("Utility Model Protections", faqData.utilityModel, '<i class="fa-solid fa-gears"></i>', "linear-gradient(135deg,#6366f1,#4338ca)")}
+      ${renderGroup("Industrial Design Rights", faqData.industrialDesign, '<i class="fa-solid fa-pen-nib"></i>', "linear-gradient(135deg,#ec4899,#be185d)")}
+    </div>
+  `;
+}
+
+function renderProjectBlueprint() {
+  return `
+    ${renderBackNav()}
+    <div class="page-header">
+      <h1><i class="fa-solid fa-diagram-project"></i> System Blueprint</h1>
+      <p>Proposal-driven context, scope, and evidence integrated directly into the prototype.</p>
+    </div>
+    <div class="proposal-shell">
+      <div class="proposal-hero project-page">
+        <span class="proposal-eyebrow"><i class="fa-solid fa-shield-halved"></i> Multi-tiered pre-filing model</span>
+        <h2 class="proposal-heading">The prototype now exposes the proposal's operating model, not just the workflow screens.</h2>
+        <p class="proposal-copy">${proposalBlueprint.summary}</p>
+        <div class="proposal-tag-row">
+          ${proposalBlueprint.tags.map((tag) => `<span class="proposal-tag">${tag}</span>`).join("")}
+        </div>
+        <div class="proposal-actions">
+          <button class="btn btn-primary" onclick="navigateTo('ip-tutorial')"><i class="fa-solid fa-book-open"></i> Open Requirement Guide</button>
+          <button class="btn btn-outline-navy" onclick="navigateTo('marketplace-dash')"><i class="fa-solid fa-store"></i> Open Marketplace</button>
+        </div>
+      </div>
+      <div class="proposal-card">
+        <div class="proposal-section-title"><i class="fa-solid fa-user-shield"></i> Security and governance layers</div>
+        <div class="proposal-grid proposal-grid-4 proposal-security-grid">${renderProposalSecurityLayers()}</div>
+      </div>
+      ${renderProposalOverviewBlocks()}
+      ${renderProposalFoundationBlocks()}
+    </div>
+  `;
+}
+
+//// ===== ADMIN DASHBOARD HUB (Supports All Admin/Reviewer/Staff Roles) =====
+function renderAdminDashboard() {
+  const role = normalizeRole(currentRole);
+  const stats = getRoleSpecificStats(role);
+  const panels = getRoleSpecificPanels(role);
+  const user = getCurrentUser(role);
+  const roleCopy = {
+    superadmin:
+      "Full governance across permissions, records, logs, and institutional configuration.",
+    admin:
+      "Operate the administrative mitigation dashboard for intake control, verification, and progress monitoring.",
+    reviewer:
+      "Handle assigned cases, advance review stages, and work within the confidentiality boundaries defined by the RBAC matrix.",
+  };
+
+  return `
+    <div class="page-header">
+      <h1>${stats.title}</h1>
+      <p>Greetings, ${user.name}. ${stats.subtitle}</p>
+    </div>
+
+    <div class="stats-cards">
+      ${stats.cards
+        .map(
+          (c) => `
+        <div class="stat-card">
+          <div class="stat-card-icon ${c.color}"><i class="fa-solid ${c.icon}"></i></div>
+          <div class="stat-card-info"><h3>${c.value}</h3><p>${c.label}</p></div>
+        </div>
+      `,
+        )
+        .join("")}
+    </div>
+    
+    <div class="admin-dash-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-top: 24px; align-items: start;">
+      <div class="dashboard-main-col" style="display: flex; flex-direction: column; gap: 24px; grid-column: span 2;">
+        ${panels.main}
+      </div>
+      <div class="dashboard-side-col" style="display: flex; flex-direction: column; gap: 24px; grid-column: span 1;">
+        ${panels.side}
+      </div>
+    </div>`;
+}
+
+function legacyGetRoleSpecificStats(role) {
+  const total = submissions.length;
+  const pending = submissions.filter(
+    (s) => s.status === "Pending" || s.status === "Under Review",
+  ).length;
+  const approvedCount = submissions.filter(
+    (s) => s.status === "Approved",
+  ).length;
+
+  const baseStats = {
+    superadmin: {
+      title: "Full System Control",
+      subtitle: "Global oversight of all university IP activities.",
+      cards: [
+        {
+          label: "System Users",
+          value: systemUsers.length,
+          icon: "fa-users",
+          color: "blue",
+        },
+        {
+          label: "Total Logs",
+          value: auditLogs.length,
+          icon: "fa-clipboard-list",
+          color: "yellow",
+        },
+        {
+          label: "Storage Used",
+          value: "4.2 GB",
+          icon: "fa-database",
+          color: "green",
+        },
+        {
+          label: "Cloud Status",
+          value: "Active",
+          icon: "fa-cloud",
+          color: "indigo",
+        },
+      ],
+    },
+    admin: {
+      title: "Admin Operations",
+      subtitle: "Managing the university core IP portfolio.",
+      cards: [
+        { label: "Total Files", value: total, icon: "fa-inbox", color: "blue" },
+        {
+          label: "Pending Review",
+          value: pending,
+          icon: "fa-hourglass-half",
+          color: "yellow",
+        },
+        {
+          label: "Registered IPs",
+          value: approvedCount,
+          icon: "fa-certificate",
+          color: "green",
+        },
+        {
+          label: "Revenue Flow",
+          value: "₱125k",
+          icon: "fa-money-bill-trend-up",
+          color: "indigo",
+        },
+      ],
+    },
+    admin: {
+      title: "PITBI Operations",
+      subtitle: "Managing the university core IP portfolio.",
+      cards: [
+        { label: "Total Files", value: total, icon: "fa-inbox", color: "blue" },
+        {
+          label: "Pending Review",
+          value: pending,
+          icon: "fa-hourglass-half",
+          color: "yellow",
+        },
+        {
+          label: "Registered IPs",
+          value: approvedCount,
+          icon: "fa-certificate",
+          color: "green",
+        },
+        {
+          label: "Revenue Flow",
+          value: "P125k",
+          icon: "fa-money-bill-trend-up",
+          color: "indigo",
+        },
+      ],
+    },
+    specialist: {
+      title: "Technical Review Hub",
+      subtitle: "Examine and evaluate technical disclosures.",
+      cards: [
+        {
+          label: "Assigned to Me",
+          value: 3,
+          icon: "fa-file-signature",
+          color: "blue",
+        },
+        {
+          label: "In Evaluation",
+          value: 2,
+          icon: "fa-microscope",
+          color: "yellow",
+        },
+        {
+          label: "Completed",
+          value: 12,
+          icon: "fa-check-double",
+          color: "green",
+        },
+        {
+          label: "Prior Art Docs",
+          value: "1.5k",
+          icon: "fa-magnifying-glass",
+          color: "indigo",
+        },
+      ],
+    },
+    ipo_director: {
+      title: "Executive Oversight",
+      subtitle: "Approval gating and strategic IP management.",
+      cards: [
+        {
+          label: "Awaiting Sig",
+          value: 5,
+          icon: "fa-pen-fancy",
+          color: "blue",
+        },
+        {
+          label: "Univ Portfolio",
+          value: 156,
+          icon: "fa-ranking-star",
+          color: "yellow",
+        },
+        {
+          label: "Policy Alerts",
+          value: 0,
+          icon: "fa-shield-check",
+          color: "green",
+        },
+        {
+          label: "Growth Index",
+          value: "+12%",
+          icon: "fa-arrow-trend-up",
+          color: "indigo",
+        },
+      ],
+    },
+    dept_head: {
+      title: "Department Portal",
+      subtitle: "Endorsing college-level innovations.",
+      cards: [
+        {
+          label: "Dept Submissions",
+          value: 18,
+          icon: "fa-building-columns",
+          color: "blue",
+        },
+        {
+          label: "Needs Endorsement",
+          value: 4,
+          icon: "fa-certificate",
+          color: "yellow",
+        },
+        {
+          label: "Approved Faculty",
+          value: 6,
+          icon: "fa-user-graduate",
+          color: "green",
+        },
+        {
+          label: "Grant Status",
+          value: "Active",
+          icon: "fa-hand-holding-dollar",
+          color: "indigo",
+        },
+      ],
+    },
+    facilitator: {
+      title: "Facilitator Tools",
+      subtitle: "Assisting creators with their applications.",
+      cards: [
+        {
+          label: "Active Support",
+          value: 8,
+          icon: "fa-handshake-angle",
+          color: "blue",
+        },
+        {
+          label: "Follow-ups",
+          value: 3,
+          icon: "fa-comment-dots",
+          color: "yellow",
+        },
+        {
+          label: "Completed Prep",
+          value: 24,
+          icon: "fa-file-circle-check",
+          color: "green",
+        },
+        { label: "Clients", value: 12, icon: "fa-users", color: "indigo" },
+      ],
+    },
+    external_expert: {
+      title: "External Evaluation",
+      subtitle: "Third-party specialized technical review.",
+      cards: [
+        {
+          label: "New Dossiers",
+          value: 1,
+          icon: "fa-folder-plus",
+          color: "blue",
+        },
+        {
+          label: "In Analysis",
+          value: 1,
+          icon: "fa-flask-vial",
+          color: "yellow",
+        },
+        {
+          label: "Reports Filed",
+          value: 8,
+          icon: "fa-file-export",
+          color: "green",
+        },
+        { label: "Current Score", value: 98, icon: "fa-star", color: "indigo" },
+      ],
+    },
+  };
+
+  const finalRole = role;
+  return baseStats[finalRole] || baseStats.superadmin;
+}
+
+function legacyGetRoleSpecificPanels(role) {
+  const submissionsList = submissions.slice(0, 3);
+  const mainPanelTitle =
+    role === "ipo_director"
+      ? "Awaiting Signature"
+      : role === "specialist"
+        ? "Technical Assignment"
+        : "Action Required";
+
+  const main = `
+    <div style="display:flex; flex-direction:column; gap:24px;">
+      <div class="dashboard-panel" style="background:rgba(255,255,255,0.9); backdrop-filter:blur(12px); border-radius:16px; padding:24px; border: 1px solid rgba(255,255,255,0.8); box-shadow:0 8px 30px rgba(0,0,0,0.03);">
+        <h3 style="font-size:1.15rem; color:var(--navy); font-weight:800; margin-bottom:16px;"><i class="fa-solid fa-chart-line" style="color:var(--gold); margin-right:6px;"></i> Portfolio Analytics</h3>
+        <div style="height:250px; width:100%; position:relative;">
+          <canvas id="submissionsChart"></canvas>
+        </div>
+      </div>
+      <div class="dashboard-panel" style="background:rgba(255,255,255,0.9); backdrop-filter:blur(12px); border-radius:16px; padding:24px; border: 1px solid rgba(255,255,255,0.8); box-shadow:0 8px 30px rgba(0,0,0,0.03);">
+        <h3 style="font-size:1.15rem; color:var(--navy); font-weight:800; margin-bottom:16px;"><i class="fa-solid fa-bell" style="color:var(--yellow); margin-right:6px;"></i> ${mainPanelTitle}</h3>
+        <div class="table-responsive">
+          <table class="data-table" style="width:100%; font-size: 0.9rem;">
+            <thead><tr><th>Reference</th><th>Type</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+            ${submissionsList
+              .map(
+                (s) => `
+              <tr>
+                <td><strong>${s.id}</strong></td>
+                <td>${typeBadge(s.type)}</td>
+                <td>${statusBadge(s.status)}</td>
+                <td><button class="btn btn-sm btn-primary" onclick="viewSubmission('${s.id}')">Process</button></td>
+              </tr>
+            `,
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>`;
+
+  const side = `
+    <div class="dashboard-panel" style="background:rgba(255,255,255,0.9); backdrop-filter:blur(12px); border-radius:16px; padding:24px; border: 1px solid rgba(255,255,255,0.8); box-shadow:0 8px 30px rgba(0,0,0,0.03);">
+      <h3 style="font-size:1.15rem; color:var(--navy); margin-bottom: 16px; font-weight:800;"><i class="fa-solid fa-bolt" style="color:var(--yellow); margin-right:6px;"></i> Quick Launch</h3>
+      <button class="btn btn-outline-navy" style="width:100%; justify-content:flex-start; margin-bottom: 12px; font-weight:600;" onclick="showToast('Starting report generation...')"><i class="fa-solid fa-file-export" style="margin-right:8px; width:16px;"></i> Download Status</button>
+      <button class="btn btn-outline-navy" style="width:100%; justify-content:flex-start; font-weight:600;" onclick="navigateTo('ip-tutorial')"><i class="fa-solid fa-book" style="margin-right:8px; width:16px;"></i> Operations Manual</button>
+    </div>`;
+
+  return { main, side };
+}
+
+function getRoleSpecificStats(role) {
+  const norm = normalizeRole(role);
+  const visibleSubmissions = getVisibleSubmissions(role);
+  const total = visibleSubmissions.length;
+  const pending = visibleSubmissions.filter(
+    (s) =>
+      s.status === "Pending" ||
+      s.status === "Under Review" ||
+      s.status === "Validated" ||
+      s.status === "Payment Requested" ||
+      s.status === "Awaiting Documents",
+  ).length;
+  const approvedCount = visibleSubmissions.filter(
+    (s) => s.status === "Approved",
+  ).length;
+  const baseStats = {
+    superadmin: {
+      title: "Admin Dashboard",
+      subtitle: "Global oversight of all university IP activities.",
+      cards: [
+        {
+          label: "Total Submissions",
+          value: total,
+          icon: "fa-folder-open",
+          color: "blue",
+        },
+        {
+          label: "Approved",
+          value: approvedCount,
+          icon: "fa-certificate",
+          color: "green",
+        },
+        {
+          label: "Under Review",
+          value: pending,
+          icon: "fa-microscope",
+          color: "yellow",
+        },
+      ],
+    },
+    reviewer: {
+      title: "Specialist Workspace",
+      subtitle: "Manage assigned cases and complete specialist evaluations.",
+      cards: [
+        {
+          label: "Assigned Cases",
+          value: total,
+          icon: "fa-briefcase",
+          color: "blue",
+        },
+        {
+          label: "Completed Reviews",
+          value: approvedCount,
+          icon: "fa-check-circle",
+          color: "green",
+        },
+        {
+          label: "Pending Action",
+          value: pending,
+          icon: "fa-clock",
+          color: "yellow",
+        },
+      ],
+    },
+    applicant: [
+      {
+        label: "My Applications",
+        value: visibleSubmissions.length,
+        icon: "fa-file-lines",
+        color: "blue",
+      },
+      {
+        label: "Approved",
+        value: visibleSubmissions.filter((s) => s.status === "Approved").length,
+        icon: "fa-check",
+        color: "green",
+      },
+    ],
+  };
+
+  return baseStats[norm] || baseStats.applicant;
+}
+
+function getRoleSpecificPanels(role) {
+  const normalizedRole = normalizeRole(role);
+  const submissionsList = getVisibleSubmissions(normalizedRole).slice(0, 3);
+  const mainPanelTitle =
+    normalizedRole === "reviewer" ? "Assigned Specialist Queue" : "Action Required";
+
+  const main = `
+    <div style="display:flex; flex-direction:column; gap:24px;">
+      <div class="dashboard-panel" style="background:rgba(255,255,255,0.9); backdrop-filter:blur(12px); border-radius:16px; padding:24px; border: 1px solid rgba(255,255,255,0.8); box-shadow:0 8px 30px rgba(0,0,0,0.03);">
+        <h3 style="font-size:1.15rem; color:var(--navy); font-weight:800; margin-bottom:16px;"><i class="fa-solid fa-chart-line" style="color:var(--gold); margin-right:6px;"></i> Portfolio Analytics</h3>
+        <div style="height:250px; width:100%; position:relative;">
+          <canvas id="submissionsChart"></canvas>
+        </div>
+      </div>
+      <div class="dashboard-panel" style="background:rgba(255,255,255,0.9); backdrop-filter:blur(12px); border-radius:16px; padding:24px; border: 1px solid rgba(255,255,255,0.8); box-shadow:0 8px 30px rgba(0,0,0,0.03);">
+        <h3 style="font-size:1.15rem; color:var(--navy); font-weight:800; margin-bottom:16px;"><i class="fa-solid fa-bell" style="color:var(--yellow); margin-right:6px;"></i> ${mainPanelTitle}</h3>
+        <div class="table-responsive">
+          <table class="data-table" style="width:100%; font-size: 0.9rem;">
+            <thead><tr><th>Reference</th><th>Type</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+            ${
+              (submissionsList.length ? submissionsList : [])
+                .map(
+                  (s) => `
+              <tr>
+                <td><strong>${s.id}</strong></td>
+                <td>${typeBadge(s.type)}</td>
+                <td>${statusBadge(s.status)}</td>
+                <td><button class="btn btn-sm btn-primary" onclick="viewSubmission('${s.id}')">Process</button></td>
+              </tr>
+            `,
+                )
+                .join("") ||
+              '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--gray-400)">No cases available for this role.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>`;
+
+  const side = `
+    <div class="dashboard-panel" style="background:rgba(255,255,255,0.9); backdrop-filter:blur(12px); border-radius:16px; padding:24px; border: 1px solid rgba(255,255,255,0.8); box-shadow:0 8px 30px rgba(0,0,0,0.03);">
+      <h3 style="font-size:1.15rem; color:var(--navy); margin-bottom: 16px; font-weight:800;"><i class="fa-solid fa-bolt" style="color:var(--yellow); margin-right:6px;"></i> Quick Launch</h3>
+      ${normalizedRole !== "reviewer" ? `<button class="btn btn-outline-navy" style="width:100%; justify-content:flex-start; margin-bottom: 12px; font-weight:600;" onclick="showToast('Starting report generation...')"><i class="fa-solid fa-file-export" style="margin-right:8px; width:16px;"></i> Download Status</button>` : ""}
+      <button class="btn btn-outline-navy" style="width:100%; justify-content:flex-start; font-weight:600;" onclick="navigateTo('${normalizedRole === "reviewer" ? "admin-submissions" : "ip-guidelines"}')"><i class="fa-solid fa-${normalizedRole === "reviewer" ? "clipboard-check" : "book"}" style="margin-right:8px; width:16px;"></i> ${normalizedRole === "reviewer" ? "Open Assigned Cases" : "Operations Manual"}</button>
+    </div>`;
+
+  return { main, side };
+}
+
+function initCharts() {
+  const lineCtx = document.getElementById("submissionsChart");
+  if (lineCtx) {
+    if (window.myLineChart) window.myLineChart.destroy();
+    window.myLineChart = new Chart(lineCtx, {
+      type: "line",
+      data: {
+        labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+        datasets: [
+          {
+            label: "IP Submissions",
+            data: [12, 19, 15, 25, 22, 30],
+            borderColor: "#E66B3F",
+            backgroundColor: "rgba(230, 107, 63, 0.2)",
+            borderWidth: 3,
+            tension: 0.4,
+            fill: true,
+            pointBackgroundColor: "#fff",
+            pointBorderColor: "#E66B3F",
+            pointBorderWidth: 2,
+            pointRadius: 4,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: {
+            beginAtZero: true,
+            grid: { borderDash: [5, 5], color: "rgba(0,0,0,0.05)" },
+          },
+          x: { grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  const pieCtx = document.getElementById("typeChart");
+  if (pieCtx) {
+    if (window.myPieChart) window.myPieChart.destroy();
+    window.myPieChart = new Chart(pieCtx, {
+      type: "doughnut",
+      data: {
+        labels: [
+          "Patent",
+          "Trademark",
+          "Copyright",
+          "Utility Model",
+          "Ind. Design",
+        ],
+        datasets: [
+          {
+            data: [35, 25, 20, 10, 10],
+            backgroundColor: [
+              "#E66B3F",
+              "#F7BEA2",
+              "#22C55E",
+              "#3B82F6",
+              "#8B5CF6",
+            ],
+            borderWidth: 0,
+            hoverOffset: 4,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "72%",
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: { boxWidth: 10, font: { size: 10 } },
+          },
+        },
+      },
+    });
+  }
+}
+
+function switchRole(role) {
+  currentRole = normalizeRole(role);
+  selectedLoginRole = currentRole;
+  isLoggedIn = true;
+
+  const user = getCurrentUser(currentRole);
+  if (user) {
+    showToast(
+      `Access switched to: ${user.name} (${getRoleMeta(currentRole).label})`,
+    );
+  }
+
+  // Render Sidebar and Topbar immediately to reflect new role
+  renderSidebar();
+  updateTopbarRole();
+
+  // Navigate to appropriate landing page
+  navigateTo(getDefaultDashboardPage(currentRole));
+}
+
+function renderAdminSubmissionsPage() {
+  adminFilterType = "All";
+  adminFilterStatus = "All";
+  adminSearchQuery = "";
+  const normalizedRole = normalizeRole(currentRole);
+  const title =
+    normalizedRole === "reviewer" ? "Assigned Cases" : "All Submissions";
+  const subtitle =
+    normalizedRole === "reviewer"
+      ? "Review only the cases assigned to this reviewer account."
+      : "Filter, review, and manage IP applications.";
+  return `
+    <div class="page-header">
+      <h1>${title}</h1>
+      <p>${subtitle}</p>
+    </div>
+    ${renderAdminSubmissionsTable()}
+  `;
+}
+
+function renderAdminSubmissionsTable(filterType, filterStatus, searchQuery) {
+  let filtered = [...getVisibleSubmissions(currentRole)];
+  if (filterType && filterType !== "All")
+    filtered = filtered.filter((s) => s.type === filterType);
+  if (filterStatus && filterStatus !== "All")
+    filtered = filtered.filter((s) => s.status === filterStatus);
+
+  return `
+    <div class="table-container" id="adminSubmissionsTable">
+      <div class="table-header">
+        <h3>${normalizeRole(currentRole) === "reviewer" ? "Assigned Cases" : "Visible Cases"} <span style="font-size:.8rem;font-weight:400;color:var(--gray-400);">(${filtered.length} result${filtered.length !== 1 ? "s" : ""})</span></h3>
+        <select class="filter-select" onchange="filterAdminStatus(this.value)">
+          <option value="All">All Status</option>
+          <option value="Pending" ${(filterStatus || "") === "Pending" ? "selected" : ""}>Pending</option>
+          <option value="Under Review" ${(filterStatus || "") === "Under Review" ? "selected" : ""}>Under Review</option>
+          <option value="Validated" ${(filterStatus || "") === "Validated" ? "selected" : ""}>Validated</option>
+          <option value="Payment Requested" ${(filterStatus || "") === "Payment Requested" ? "selected" : ""}>Payment Requested</option>
+          <option value="Approved" ${(filterStatus || "") === "Approved" ? "selected" : ""}>Approved</option>
+          <option value="Rejected" ${(filterStatus || "") === "Rejected" ? "selected" : ""}>Rejected</option>
+          <option value="Awaiting Documents" ${(filterStatus || "") === "Awaiting Documents" ? "selected" : ""}>Awaiting Docs</option>
+          <option value="Archived" ${(filterStatus || "") === "Archived" ? "selected" : ""}>Archived</option>
+        </select>
+      </div>
+      <div style="padding:0 24px 14px;display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="filter-btn ${!filterType || filterType === "All" ? "active" : ""}" onclick="filterAdminTable('All')">All</button>
+        <button class="filter-btn ${(filterType || "") === "Patent" ? "active" : ""}" onclick="filterAdminTable('Patent')">Patent</button>
+        <button class="filter-btn ${(filterType || "") === "Trademark" ? "active" : ""}" onclick="filterAdminTable('Trademark')">Trademark</button>
+        <button class="filter-btn ${(filterType || "") === "Copyright" ? "active" : ""}" onclick="filterAdminTable('Copyright')">Copyright</button>
+        <button class="filter-btn ${(filterType || "") === "Utility Model" ? "active" : ""}" onclick="filterAdminTable('Utility Model')">Utility Model</button>
+        <button class="filter-btn ${(filterType || "") === "Industrial Design" ? "active" : ""}" onclick="filterAdminTable('Industrial Design')">Industrial Design</button>
+      </div>
+      <div class="table-responsive"><table class="data-table"><thead><tr><th>Reference No.</th><th>Type</th><th>Title</th><th>Applicant</th><th>Specialist</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+        ${
+          filtered.length === 0
+            ? `<tr><td colspan="8" style="text-align:center;padding:50px;color:var(--gray-400);"><i class="fa-solid fa-inbox" style="font-size:2.5rem;display:block;margin-bottom:12px;"></i>No submissions match your criteria.</td></tr>`
+            : filtered
+                .map(
+                  (s) => `<tr>
+          <td><strong>${s.id}</strong></td><td>${typeBadge(s.type)}</td><td>${s.title}</td><td>${s.applicant}</td><td>${getAssignedReviewerName(s)}</td><td>${s.date}</td><td>${statusBadge(s.status)}</td>
+          <td><div class="action-btns">
+            <button class="btn btn-sm btn-outline-navy" onclick="viewSubmission('${s.id}')"><i class="fa-solid fa-eye"></i> View</button>
+            ${canAdvanceSubmission(s) ? `<button class="btn btn-sm btn-success" title="Approve" onclick="changeStatus('${s.id}','Approved')"><i class="fa-solid fa-check"></i></button>` : ""}
+            ${canAdvanceSubmission(s) ? `<button class="btn btn-sm btn-danger" title="Reject" onclick="changeStatus('${s.id}','Rejected')"><i class="fa-solid fa-xmark"></i></button>` : ""}
+            ${canEditSubmission(s) ? `<button class="btn btn-sm btn-secondary" title="Request Docs" onclick="requestDocs('${s.id}')"><i class="fa-solid fa-file-circle-plus"></i></button>` : ""}
+            ${canArchiveSubmission() ? `<button class="btn btn-sm btn-secondary" title="Archive" onclick="archiveSubmission('${s.id}')"><i class="fa-solid fa-box-archive"></i></button>` : ""}
+          </div></td></tr>`,
+                )
+                .join("")
+        }
+      </tbody></table></div>
+    </div>`;
+}
+
+let adminFilterType = "All",
+  adminFilterStatus = "All",
+  adminSearchQuery = "";
+let userFilterType = "All",
+  userFilterStatus = "All",
+  userSearchQuery = "",
+  userPeriod = "All";
+
+function filterAdminTable(type) {
+  adminFilterType = type;
+  refreshAdminTable();
+}
+function filterAdminStatus(status) {
+  adminFilterStatus = status;
+  refreshAdminTable();
+}
+function filterAdminSearch(q) {
+  adminSearchQuery = q;
+  refreshAdminTable();
+}
+function refreshAdminTable() {
+  const container = document.getElementById("adminSubmissionsTable");
+  if (container) {
+    container.innerHTML = renderAdminSubmissionsTable(
+      adminFilterType,
+      adminFilterStatus,
+      adminSearchQuery,
+    );
+  }
+}
+
+function filterUserTable(type) {
+  userFilterType = type;
+  refreshUserTable();
+}
+function filterUserStatus(status) {
+  userFilterStatus = status;
+  // Re-render the whole page to update tab active states and counts
+  const mc = document.getElementById("main-content");
+  if (mc) {
+    mc.innerHTML = renderUserSubmissions();
+    // After re-rendering, focus search input if it was active
+    if (userSearchQuery) {
+      const si = document.getElementById("userSearchInput");
+      if (si) {
+        si.value = userSearchQuery;
+        si.focus();
+      }
+    }
+  }
+}
+function filterUserSearch(q) {
+  userSearchQuery = q;
+  refreshUserTable();
+}
+function refreshUserTable() {
+  const container = document.getElementById("userSubmissionsList");
+  if (container) {
+    container.innerHTML = renderUserSubmissionsTable(
+      userFilterType,
+      userFilterStatus,
+      userSearchQuery,
+    );
+  }
+}
+
+function changeStatus(id, newStatus) {
+  const sub = submissions.find((s) => s.id === id);
+  if (!sub) return;
+  if (!canAdvanceSubmission(sub)) {
+    showToast(`${getRoleMeta().label} cannot advance this case.`);
+    return;
+  }
+  const previousStatus = sub.status;
+  sub.status = newStatus;
+  if (newStatus === "Payment Requested") {
+    sub.paymentRequested = true;
+    sub.paymentVerified = false;
+  } else if (newStatus === "Validated") {
+    sub.paymentRequested = false;
+  } else if (newStatus === "Approved") {
+    sub.paymentRequested = false;
+  }
+  syncSubmissionWorkflowState(sub);
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: "Updated Review",
+    record: sub.id,
+    details: `Changed status from ${previousStatus} to ${newStatus}.`,
+    module: sub.type,
+  });
+  showToast(`${sub.title} marked as ${newStatus}`);
+  navigateTo(getDefaultDashboardPage());
+}
+
+function requestPayment(id) {
+  changeStatus(id, "Payment Requested");
+}
+
+function requestDocs(id) {
+  const sub = submissions.find((s) => s.id === id);
+  if (!sub) return;
+  if (!canEditSubmission(sub)) {
+    showToast(`${getRoleMeta().label} cannot edit this case.`);
+    return;
+  }
+
+  const missing = prompt(
+    "Please specify the missing documents for this submission (e.g., PSA-IPO-PAT-01 Signature, Invention Disclosure):",
+    "",
+  );
+
+  if (missing !== null) {
+    // If user didn't cancel
+    sub.status = "Awaiting Documents";
+    sub.statusNote = missing;
+    sub.paymentRequested = false;
+    syncSubmissionWorkflowState(sub);
+    addAuditLog({
+      accountName: getCurrentUser().name,
+      action: "Requested Documents",
+      record: sub.id,
+      details: `Requested additional documents: ${missing}.`,
+      module: sub.type,
+    });
+    showToast(`Request for "${missing}" sent to ${sub.applicant}`);
+    navigateTo(getDefaultDashboardPage());
+  }
+}
+
+function archiveSubmission(id) {
+  const submission = submissions.find((s) => s.id === id);
+  if (!submission) return;
+  if (!canArchiveSubmission()) {
+    showToast(`${getRoleMeta().label} cannot archive cases.`);
+    return;
+  }
+  submission.status = "Archived";
+  syncSubmissionWorkflowState(submission);
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: "Archived Case",
+    record: submission.id,
+    details: `Archived ${submission.title}.`,
+    module: submission.type,
+  });
+  showToast(`${submission.id} archived successfully.`);
+  navigateTo(getDefaultDashboardPage());
+}
+
+function viewSubmission(id) {
+  const submission = submissions.find((s) => s.id === id);
+  if (
+    !submission ||
+    !getVisibleSubmissions(currentRole).some((s) => s.id === id)
+  ) {
+    showToast(`${getRoleMeta().label} cannot open this case.`);
+    return;
+  }
+  selectedSubmissionId = id;
+  navigateTo("submission-detail");
+}
+
+function resumeDraft(id) {
+  const submission = submissions.find((s) => s.id === id);
+  if (!submission) return;
+
+  // Set global state for wizard
+  wizardData = { ...submission };
+  selectedSubmissionId = id;
+  currentWizardStep = 1;
+
+  // Determine form type
+  let formPage = "patent-form";
+  if (submission.type === "Trademark") formPage = "trademark-form";
+  if (submission.type === "Copyright") formPage = "copyright-form";
+
+  currentFormType = submission.type.toLowerCase();
+  
+  navigateTo(formPage);
+}
+
+const COPYRIGHT_OPERATION_FLOW = [
+  {
+    key: "author-submission",
+    step: 1,
+    title: "Author submits application to Technical Expert",
+    owner: "Applicant",
+    lane: "Author / Applicant",
+    description:
+      "Properly filled out application for Copyright, ISSN, ISBN, or ISMN together with other requirements of the National Library; and letter-request approved by the University President through the Quality Assurance Director for the registration of the intellectual property material and payment of basic fees to the National Library in the case of faculty or staff whose work is part of his/her regular official duties. (Other clients must pay basic fees and cost of courier).",
+  },
+  {
+    key: "technical-review",
+    step: 2,
+    title:
+      "Technical Expert receives and acknowledges submitted application from author",
+    owner: "Evaluator",
+    lane: "Technical Expert",
+    description:
+      "Review and prepare a checklist, return incomplete application to author, and forward complete application to admin staff/MIS for record purposes.",
+  },
+  {
+    key: "mis-recording",
+    step: 3,
+    title: "Admin Staff/MIS receives application from Technical Expert",
+    owner: "Admin",
+    lane: "Admin Staff / MIS",
+    description:
+      "Record in logbook and encode in database. Prepare payment slip and inform author to pay basic fees at cashier's office. (Note: those with approved letter-request as mentioned in step 1b shall proceed to step 7b).",
+  },
+  {
+    key: "payment-slip-issued",
+    step: 4,
+    title: "Author receives payment slip and pays basic fees to cashier",
+    owner: "Applicant",
+    lane: "Author / Applicant",
+    description:
+      "The applicant receives the payment slip and pays the basic fees to the university cashier.",
+  },
+  {
+    key: "cashier-receipt",
+    step: 5,
+    title:
+      "University Cashier receives payment slip/cash and issues official receipt to author",
+    owner: "University Cashier",
+    lane: "Cashier",
+    description:
+      "The University Cashier receives payment and issues the official receipt. Prepares monthly collection report copy furnished UIP/ITSO office.",
+  },
+  {
+    key: "receipt-submitted",
+    step: 6,
+    title:
+      "Author receives official receipt from cashier and submit photocopy to Admin Staff/MIS",
+    owner: "Applicant",
+    lane: "Author / Applicant",
+    description:
+      "The applicant submits the photocopied official receipt to Admin Staff/MIS after cashier payment.",
+  },
+  {
+    key: "mis-forwarding",
+    step: 7,
+    title: "Admin Staff/MIS receives photocopied official receipt from author",
+    owner: "Admin",
+    lane: "Admin Staff / MIS",
+    description:
+      "Record O.R. in logbook and encode in database. Forward application to IP Director for action.",
+  },
+  {
+    key: "ip-director-action",
+    step: 8,
+    title: "IP Director acts on application for IP registration",
+    owner: "Super Admin",
+    lane: "IP Director",
+    description:
+      "Verify and prioritize. Endorse to the University President through the VP Research & Extension list of applications for approval. File IP applications with the National Library (Note: the IP Director may authorize the technical expert/admin staff/MIS to file applications on his/her behalf).",
+  },
+  {
+    key: "certificate-received",
+    step: 9,
+    title:
+      "Admin Staff/MIS receives Certificate of Registration from National Library",
+    owner: "Admin",
+    lane: "Admin Staff / MIS",
+    description:
+      "Record C.O.R. in logbook and encode in database. Release C.O.R. to author.",
+  },
+  {
+    key: "certificate-released",
+    step: 10,
+    title: "Author receives Certificate of Registration from Admin Staff",
+    owner: "Applicant",
+    lane: "Author / Applicant",
+    description:
+      "The author receives the Certificate of Registration from Admin Staff, completing the registration process.",
+  },
+];
+
+const COPYRIGHT_TRACKING_GROUPS = [
+  { label: "Submitted to Evaluator", keys: ["author-submission"] },
+  {
+    label: "Completeness Checked",
+    keys: ["technical-review", "mis-recording"],
+  },
+  {
+    label: "Payment and OR Route",
+    keys: ["payment-slip-issued", "cashier-receipt", "receipt-submitted"],
+  },
+  { label: "Admin Forwarding", keys: ["mis-forwarding"] },
+  {
+    label: "National Library Filing",
+    keys: ["ip-director-action", "certificate-received"],
+  },
+  { label: "Certificate Released", keys: ["certificate-released"] },
+];
+
+const IPOPHL_OPERATION_FLOW = [
+  {
+    key: "inventor-submission",
+    step: 1,
+    title: "Inventor submits application to Technical Expert",
+    owner: "Applicant",
+    lane: "Inventor / Applicant",
+    description:
+      "Submit a properly filled-out application for Patent, UM, ID, or Trademark together with other requirements of the IPOPHL, and a letter-request approved by the University President through the VP for R&D (if applicable).",
+  },
+  {
+    key: "technical-review",
+    step: 2,
+    title: "Technical Expert reviews and acknowledges application",
+    owner: "Evaluator",
+    lane: "Technical Expert",
+    description:
+      "The Technical Expert reviews and prepares a checklist, assists the inventor if the application is incomplete, and forwards the complete application to Admin Staff/MIS for record purposes.",
+  },
+  {
+    key: "mis-recording",
+    step: 3,
+    title: "Admin Staff/MIS receives and records application",
+    owner: "Admin",
+    lane: "Admin Staff / MIS",
+    description:
+      "Records the application in the logbook and database, prepares the payment slip, and informs the inventor to pay basic fees at the cashier. Approved letter-request holders proceed directly to Step 7.",
+  },
+  {
+    key: "payment-slip-issued",
+    step: 4,
+    title: "Inventor receives payment slip and pays basic fees",
+    owner: "Applicant",
+    lane: "Inventor / Applicant",
+    description:
+      "The inventor receives the payment slip and pays the basic fees to the university cashier.",
+  },
+  {
+    key: "cashier-receipt",
+    step: 5,
+    title: "University Cashier receives payment and issues receipt",
+    owner: "University Cashier",
+    lane: "Cashier",
+    description:
+      "The University Cashier receives the payment slip/cash and issues an official receipt to the inventor. Prepares monthly collection report copy furnished to UIP/ITSO office.",
+  },
+  {
+    key: "receipt-submitted",
+    step: 6,
+    title: "Inventor submits official receipt copy to Admin Staff/MIS",
+    owner: "Applicant",
+    lane: "Inventor / Applicant",
+    description:
+      "The inventor receives the official receipt from the cashier and submits a photocopy to Admin Staff/MIS.",
+  },
+  {
+    key: "mis-forwarding",
+    step: 7,
+    title: "Admin Staff/MIS records OR and forwards application",
+    owner: "Admin",
+    lane: "Admin Staff / MIS",
+    description:
+      "Records the official receipt in the logbook and database, then forwards the application to the IP Director for action.",
+  },
+  {
+    key: "ip-director-action",
+    step: 8,
+    title: "IP Director acts on application for IP registration",
+    owner: "Super Admin",
+    lane: "IP Director",
+    description:
+      "Verifies and prioritizes the application, endorses it to the University President through the VP for Research & Extension, and files IP applications with IPOPHL.",
+  },
+  {
+    key: "certificate-received",
+    step: 9,
+    title: "Admin Staff/MIS receives Certificate from IPOPHL",
+    owner: "Admin",
+    lane: "Admin Staff / MIS",
+    description:
+      "Receives the Certificate of Registration from IPOPHL, records it in the logbook and database, and prepares release to the inventor.",
+  },
+  {
+    key: "certificate-released",
+    step: 10,
+    title: "Inventor receives Certificate of Registration",
+    owner: "Applicant",
+    lane: "Inventor / Applicant",
+    description:
+      "The inventor receives the Certificate of Registration from Admin Staff, completing the IP registration process.",
+  },
+];
+
+const IPOPHL_TRACKING_GROUPS = [
+  { label: "Submitted to Technical Expert", keys: ["inventor-submission"] },
+  {
+    label: "Completeness Checked",
+    keys: ["technical-review", "mis-recording"],
+  },
+  {
+    label: "Payment and OR Route",
+    keys: ["payment-slip-issued", "cashier-receipt", "receipt-submitted"],
+  },
+  { label: "Admin Forwarding", keys: ["mis-forwarding"] },
+  {
+    label: "IPOPHL Filing",
+    keys: ["ip-director-action", "certificate-received"],
+  },
+  { label: "Certificate Released", keys: ["certificate-released"] },
+];
+
+function getCopyrightStageKey(submission) {
+  if (submission.copyrightStage) return submission.copyrightStage;
+  if (submission.status === "Approved") return "certificate-released";
+  if (submission.status === "Payment Requested") return "payment-slip-issued";
+  if (submission.status === "Validated") return "ip-director-action";
+  if (submission.status === "Under Review" || submission.status === "Awaiting Documents")
+    return "technical-review";
+  return "author-submission";
+}
+
+function getCopyrightStageIndex(submission) {
+  const key = getCopyrightStageKey(submission);
+  const idx = COPYRIGHT_OPERATION_FLOW.findIndex((step) => step.key === key);
+  return idx < 0 ? 0 : idx;
+}
+
+function syncSubmissionWorkflowState(submission) {
+  if (IPOPHL_TYPES.has(submission.type)) {
+    syncIPOPHLWorkflowState(submission);
+    return;
+  }
+  if (submission.type !== "Copyright") return;
+  if (submission.status === "Approved") {
+    submission.copyrightStage = "certificate-released";
+    return;
+  }
+  if (
+    submission.status === "Awaiting Documents" ||
+    submission.status === "Under Review"
+  ) {
+    submission.copyrightStage = "technical-review";
+    return;
+  }
+  if (submission.status === "Payment Requested") {
+    submission.copyrightStage = "payment-slip-issued";
+    return;
+  }
+  if (submission.status === "Validated") {
+    submission.copyrightStage = "ip-director-action";
+    return;
+  }
+  if (submission.status === "Pending") {
+    submission.copyrightStage = "author-submission";
+  }
+}
+
+function getCopyrightTrackingSteps(submission) {
+  const stageKey = getCopyrightStageKey(submission);
+  const activeIdx = COPYRIGHT_TRACKING_GROUPS.findIndex((group) =>
+    group.keys.includes(stageKey),
+  );
+  const closed =
+    submission.status === "Rejected" || submission.status === "Archived";
+  return COPYRIGHT_TRACKING_GROUPS.map((step, i) => {
+    let cls = "pending";
+    let icon = "fa-circle";
+    if (closed) {
+      cls = i === 0 ? "completed" : "pending";
+      icon = i === 0 ? "fa-check" : "fa-circle";
+    } else if (i < activeIdx) {
+      cls = "completed";
+      icon = "fa-check";
+    } else if (i === activeIdx) {
+      cls = "active";
+      icon = "fa-circle-dot";
+    }
+    return { label: step.label, cls, icon };
+  });
+}
+
+// ===== IPOPHL STAGE MANAGEMENT (Patent, Trademark, Utility Model, Industrial Design) =====
+function getIPOPHLStageKey(submission) {
+  if (submission.ipophlStage) return submission.ipophlStage;
+  if (submission.status === "Approved") return "certificate-released";
+  if (submission.status === "Payment Requested") return "payment-slip-issued";
+  if (submission.status === "Validated") return "ip-director-action";
+  if (submission.status === "Under Review" || submission.status === "Awaiting Documents")
+    return "technical-review";
+  return "inventor-submission";
+}
+
+function getIPOPHLStageIndex(submission) {
+  const key = getIPOPHLStageKey(submission);
+  const idx = IPOPHL_OPERATION_FLOW.findIndex((step) => step.key === key);
+  return idx < 0 ? 0 : idx;
+}
+
+function syncIPOPHLWorkflowState(submission) {
+  if (submission.status === "Approved") {
+    submission.ipophlStage = "certificate-released";
+    return;
+  }
+  if (
+    submission.status === "Awaiting Documents" ||
+    submission.status === "Under Review"
+  ) {
+    submission.ipophlStage = "technical-review";
+    return;
+  }
+  if (submission.status === "Payment Requested") {
+    submission.ipophlStage = "payment-slip-issued";
+    return;
+  }
+  if (submission.status === "Validated") {
+    submission.ipophlStage = "ip-director-action";
+    return;
+  }
+  if (submission.status === "Pending") {
+    submission.ipophlStage = "inventor-submission";
+  }
+}
+
+function getIPOPHLTrackingSteps(submission) {
+  const stageKey = getIPOPHLStageKey(submission);
+  const activeIdx = IPOPHL_TRACKING_GROUPS.findIndex((group) =>
+    group.keys.includes(stageKey),
+  );
+  const closed =
+    submission.status === "Rejected" || submission.status === "Archived";
+  return IPOPHL_TRACKING_GROUPS.map((step, i) => {
+    let cls = "pending";
+    let icon = "fa-circle";
+    if (closed) {
+      cls = i === 0 ? "completed" : "pending";
+      icon = i === 0 ? "fa-check" : "fa-circle";
+    } else if (i < activeIdx) {
+      cls = "completed";
+      icon = "fa-check";
+    } else if (i === activeIdx) {
+      cls = "active";
+      icon = "fa-circle-dot";
+    }
+    return { label: step.label, cls, icon };
+  });
+}
+
+function getSubmissionPaymentMeta(submission) {
+  if (submission.paymentExempt) {
+    return {
+      theme: "blue",
+      icon: "fa-file-signature",
+      title: "Fee-waived route recorded",
+      detail:
+        "An approved fee-waiver route is on file, so no applicant payment upload is needed for this case.",
+      actionLabel: "",
+    };
+  }
+
+  if (submission.paymentVerified === true) {
+    return {
+      theme: "green",
+      icon: "fa-circle-check",
+      title: "Payment verified",
+      detail: `${submission.officialReceiptNumber || "Proof of payment"} has been verified for this application.`,
+      actionLabel: "Verified",
+    };
+  }
+
+  if (submission.paymentRequested === true && submission.paymentProofUploaded) {
+    return {
+      theme: "blue",
+      icon: "fa-file-invoice-dollar",
+      title: "Proof of payment uploaded",
+      detail:
+        "The applicant has uploaded proof of payment. Admin or Super Admin can now verify it.",
+      actionLabel: "Verify Payment",
+    };
+  }
+
+  if (submission.paymentRequested === true) {
+    return {
+      theme: "red",
+      icon: "fa-receipt",
+      title: "Payment requested",
+      detail:
+        "The evaluator requested payment. The applicant must upload proof of payment before verification can continue.",
+      actionLabel: "",
+    };
+  }
+
+  return {
+    theme: "blue",
+    icon: "fa-circle-info",
+    title: "Payment not requested yet",
+    detail:
+      "Payment is not part of the initial submission. This field stays inactive until an evaluator requests payment.",
+    actionLabel: "",
+  };
+}
+
+function renderCopyrightOperationTimeline(submission) {
+  const activeIdx = getCopyrightStageIndex(submission);
+  const closed =
+    submission.status === "Rejected" || submission.status === "Archived";
+
+  return `
+    <div class="workflow-note">
+      Evaluator = technical expert lane, PITBI Admin = Admin Staff / MIS lane, and Super Admin = IP Director approval authority inside this prototype.
+    </div>
+    <div class="copyright-flow-grid">
+      ${COPYRIGHT_OPERATION_FLOW.map((step, idx) => {
+        let state = "pending";
+        if (closed) state = idx === 0 ? "completed" : "pending";
+        else if (idx < activeIdx) state = "completed";
+        else if (idx === activeIdx) state = "active";
+
+        const stateLabel =
+          state === "completed"
+            ? "Completed"
+            : state === "active"
+              ? "Current"
+              : "Pending";
+
+        return `
+          <div class="copyright-flow-card ${state}">
+            <div class="copyright-flow-meta">
+              <span class="copyright-flow-step">Step ${step.step}</span>
+              <span class="copyright-stage-pill ${state}">${stateLabel}</span>
+            </div>
+            <div class="copyright-flow-title">${step.title}</div>
+            <div class="copyright-flow-owner">${step.owner} - ${step.lane}</div>
+            <div class="copyright-flow-desc">${step.description}</div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function renderIPOPHLOperationTimeline(submission) {
+  const activeIdx = getIPOPHLStageIndex(submission);
+  const closed =
+    submission.status === "Rejected" || submission.status === "Archived";
+  const feeWaived = submission.paymentExempt;
+
+  return `
+    <div class="workflow-note">
+      Evaluator = Technical Expert lane, PITBI Admin = Admin Staff / MIS lane, and Super Admin = IP Director approval authority inside this prototype.
+      ${feeWaived ? "<br><strong>Fee-waived route:</strong> Steps 4\u20136 are bypassed because an approved letter-request is on file." : ""}
+    </div>
+    <div class="copyright-flow-grid">
+      ${IPOPHL_OPERATION_FLOW.map((step, idx) => {
+        const isPaymentStep = [3, 4, 5].includes(idx);
+        let state = "pending";
+        if (closed) {
+          state = idx === 0 ? "completed" : "pending";
+        } else if (feeWaived && isPaymentStep) {
+          state = activeIdx > 2 ? "completed" : "pending";
+        } else if (idx < activeIdx) {
+          state = "completed";
+        } else if (idx === activeIdx) {
+          state = "active";
+        }
+        const skipped = feeWaived && isPaymentStep;
+        const stateLabel = skipped
+          ? state === "completed"
+            ? "Skipped"
+            : "Fee-waived"
+          : state === "completed"
+            ? "Completed"
+            : state === "active"
+              ? "Current"
+              : "Pending";
+
+        return `
+          <div class="copyright-flow-card ${state}${skipped ? " skipped" : ""}">
+            <div class="copyright-flow-meta">
+              <span class="copyright-flow-step">Step ${step.step}</span>
+              <span class="copyright-stage-pill ${state}">${stateLabel}</span>
+            </div>
+            <div class="copyright-flow-title">${step.title}</div>
+            <div class="copyright-flow-owner">${step.owner} - ${step.lane}</div>
+            <div class="copyright-flow-desc">${skipped ? "This step is bypassed under the approved letter-request route." : step.description}</div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function togglePaymentStatus(id) {
+  const submission = submissions.find((entry) => entry.id === id);
+  if (!submission) return;
+  const normalizedRole = normalizeRole(currentRole);
+  if (!["admin", "superadmin"].includes(normalizedRole)) {
+    showToast("Only Admin or Super Admin can verify payment.");
+    return;
+  }
+  if (submission.paymentExempt) {
+    showToast("This case uses a fee-waived route.");
+    return;
+  }
+
+  if (submission.paymentVerified) {
+    submission.paymentVerified = false;
+    submission.paymentRequested = true;
+    submission.status = "Payment Requested";
+    submission.officialReceiptNumber = "Pending payment verification";
+    showToast(`${submission.id} payment verification was reverted.`);
+  } else {
+    if (!submission.paymentProofUploaded) {
+      showToast("No proof of payment has been uploaded yet.");
+      return;
+    }
+    submission.paymentVerified = true;
+    submission.paymentRequested = false;
+    submission.status = "Validated";
+    submission.officialReceiptNumber =
+      submission.officialReceiptNumber &&
+      !submission.officialReceiptNumber.includes("Pending")
+        ? submission.officialReceiptNumber
+        : "Official Receipt #2026-0404";
+    showToast(`${submission.id} payment verified.`);
+  }
+
+  syncSubmissionWorkflowState(submission);
+  navigateTo("submission-detail");
+}
+
+// ===== IP SEARCH PAGE =====
+function renderIPSearchPage() {
+  const normalizedRole = normalizeRole(currentRole);
+  const results = (
+    normalizedRole === "evaluator"
+      ? getVisibleSubmissions(currentRole)
+      : submissions
+  )
+    .filter(
+      (item) => item.status === "Approved" || normalizedRole === "evaluator",
+    )
+    .slice(0, 5);
+  return `
+    <div class="page-header">
+      <h1><i class="fa-solid fa-magnifying-glass"></i> Search</h1>
+      <p>${normalizedRole === "evaluator" ? "Search assigned and approved records for manual review support." : "Search through approved PSU innovations and internal reference records."}</p>
+    </div>
+    <div class="detail-panel" style="margin-bottom:24px">
+      <div style="display:flex; gap:12px; margin-bottom:16px;">
+        <input type="text" placeholder="Search keywords, inventor name, or reference ID..." style="flex:1; padding:12px; border:1px solid var(--gray-200); border-radius:8px; outline:none;" />
+        <button class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+      </div>
+      <div style="display:flex; gap:20px; font-size:0.85rem; color:var(--gray-500);">
+        <span><i class="fa-solid fa-sliders"></i> Filter:</span>
+        <label><input type="checkbox" checked /> PSU Internal</label>
+        <label><input type="checkbox" ${normalizedRole === "evaluator" ? "" : "checked"} /> IPOPHL Records</label>
+        <label><input type="checkbox" /> Public Marketplace</label>
+      </div>
+    </div>
+    <div class="table-container">
+      <div class="table-header"><h3>Recent Results</h3></div>
+      <div class="table-responsive"><table class="data-table"><thead><tr><th>Reference</th><th>Type</th><th>Title</th><th>Status</th><th>Scope</th></tr></thead><tbody>
+        ${results.map((item) => `<tr><td>${item.id}</td><td>${typeBadge(item.type)}</td><td>${item.title}</td><td>${statusBadge(item.status)}</td><td>${normalizedRole === "evaluator" ? "Assigned / Internal" : "Internal / Approved"}</td></tr>`).join("")}
+      </tbody></table></div>
+    </div>
+  `;
+}
+
+// ===== SUBMISSION DETAIL =====
+function renderSubmissionDetail() {
+  const s = submissions.find((sub) => sub.id === selectedSubmissionId);
+  if (!s) return "<p>Submission not found.</p>";
+  if (!getVisibleSubmissions(currentRole).some((sub) => sub.id === s.id)) {
+    return '<div class="detail-panel"><h3>Access Restricted</h3><p>This role cannot open the requested case.</p></div>';
+  }
+
+  const normalizedRole = normalizeRole(currentRole);
+  const frozen = s.status === "Approved";
+  const paymentVerified = s.paymentVerified === true;
+  const formTypeKey = getFormTypeKeyFromSubmissionType(s.type);
+  const requiredUploadedCount = getUploadedRequiredCount(formTypeKey, s);
+  const requiredDocCount = getRequiredDocumentCount(formTypeKey);
+  const confidentialAccess = getDownloadAccess(s, "confidential");
+  const topSecretAccess = s.hasTopSecretAnnex
+    ? getDownloadAccess(s, "top_secret")
+    : "deny";
+  const paymentMeta = getSubmissionPaymentMeta(s);
+  const paymentStyles =
+    paymentMeta.theme === "green"
+      ? {
+          bg: "rgba(22,163,74,0.06)",
+          border: "rgba(22,163,74,0.2)",
+          color: "var(--green)",
+        }
+      : paymentMeta.theme === "blue"
+        ? {
+            bg: "rgba(59,130,246,0.06)",
+            border: "rgba(59,130,246,0.2)",
+            color: "var(--navy)",
+          }
+        : {
+            bg: "rgba(239,68,68,0.06)",
+            border: "rgba(239,68,68,0.2)",
+            color: "var(--red)",
+          };
+  const copyrightStage =
+    s.type === "Copyright"
+      ? COPYRIGHT_OPERATION_FLOW.find(
+          (step) => step.key === getCopyrightStageKey(s),
+        )
+      : null;
+  const ipophlStageObj = IPOPHL_TYPES.has(s.type)
+    ? IPOPHL_OPERATION_FLOW.find((step) => step.key === getIPOPHLStageKey(s))
+    : null;
+
+  return `
+    ${renderBackNav()}
+    <div class="page-header">
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <h1 style="margin:0">${s.title}</h1>
+        ${frozen ? '<span class="badge badge-frozen"><i class="fa-solid fa-lock"></i> Frozen for Certification</span>' : ""}
+      </div>
+      <p style="margin-top:8px">Submission Detail - ${s.id} &bull; Filed ${s.date}</p>
+    </div>
+
+    ${
+      s.status === "Cancelled" && s.cancellationReason
+        ? `
+      <div style="background:rgba(239, 68, 68, 0.08); border:1px solid rgba(239, 68, 68, 0.2); border-radius:12px; padding:16px; margin-bottom:24px; display:flex; gap:16px; align-items:center;">
+        <i class="fa-solid fa-circle-info" style="color:var(--red); font-size:1.5rem;"></i>
+        <div>
+          <div style="font-weight:700; color:var(--navy); font-size:0.9rem; margin-bottom:4px;">Cancellation Reason Provided:</div>
+          <div style="color:var(--gray-600); font-size:0.85rem; font-style:italic;">"${s.cancellationReason}"</div>
+        </div>
+      </div>
+    `
+        : ""
+    }
+
+    ${
+      frozen
+        ? `<div style="padding:14px 20px; background:rgba(99,102,241,0.06); border:1px solid rgba(99,102,241,0.2); border-radius:10px; margin-bottom:24px; display:flex; align-items:center; gap:12px;">
+      <i class="fa-solid fa-lock" style="color:#6366f1; font-size:1.2rem;"></i>
+      <div><strong style="color:#4f46e5;">Metadata Frozen</strong><p style="font-size:.85rem; color:var(--gray-500); margin:2px 0 0;">Per system policy, the core technical metadata of this approved submission has been locked and cannot be altered by administrators.</p></div>
+    </div>`
+        : ""
+    }
+
+    <div style="padding:12px 18px; background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.2); border-radius:10px; margin-bottom:24px; display:flex; align-items:center; gap:12px;">
+      <i class="fa-solid fa-person-chalkboard" style="color:#d97706; font-size:1.1rem;"></i>
+      <div><strong style="color:#d97706;">Manual Review Policy</strong><p style="font-size:.82rem; color:var(--gray-500); margin:2px 0 0;">This system does not use automated or AI-driven document assessment. All submissions undergo human evaluation by authorized IP Office personnel before status is updated.</p></div>
+    </div>
+
+    <div class="detail-layout">
+      <div>
+        <div class="detail-panel">
+          <h3><i class="fa-solid fa-user"></i> Applicant Information</h3>
+          <div class="detail-row"><span class="label">Name</span><span class="value">${s.applicant}</span></div>
+          <div class="detail-row"><span class="label">Department</span><span class="value">${s.department}</span></div>
+          <div class="detail-row"><span class="label">Email</span><span class="value">${s.email}</span></div>
+          <div class="detail-row"><span class="label">Contact</span><span class="value">${s.contact}</span></div>
+        </div>
+        <div class="detail-panel" style="margin-top:20px">
+          <h3><i class="fa-solid fa-file-lines"></i> IP Details</h3>
+          <div class="detail-row"><span class="label">Type</span><span class="value">${typeBadge(s.type)}</span></div>
+          <div class="detail-row"><span class="label">Title</span><span class="value">${s.title}</span></div>
+          ${s.type === "Copyright" ? `<div class="detail-row"><span class="label">National Library Lane</span><span class="value">${s.registrationLane || "Copyright"}</span></div>` : ""}
+          ${s.type === "Copyright" ? `<div class="detail-row"><span class="label">Work Type</span><span class="value">${s.workType || "Creative Work"}</span></div>` : ""}
+          ${s.type === "Copyright" ? `<div class="detail-row"><span class="label">Official Duty Work</span><span class="value">${s.officialDutyWork ? "Yes" : "No"}</span></div>` : ""}
+          ${s.type === "Copyright" ? `<div class="detail-row"><span class="label">Approved Letter-Request</span><span class="value">${s.letterRequestApproved ? "Yes" : "No"}</span></div>` : ""}
+          <div class="detail-row"><span class="label">Description</span><span class="value">${s.description}</span></div>
+          <div class="detail-row"><span class="label">Date Filed</span><span class="value">${s.date}</span></div>
+        </div>
+        <div class="detail-panel" style="margin-top:20px">
+          <h3><i class="fa-solid fa-paperclip"></i> Documents & Payment</h3>
+          <div style="padding:16px;background:var(--gray-50);border-radius:8px;margin-bottom:12px">
+            <div style="font-size:0.76rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:var(--gray-400); margin-bottom:10px;">Required Documents</div>
+            <div style="font-size:0.9rem; font-weight:700; color:var(--navy); margin-bottom:12px;">${requiredUploadedCount} of ${requiredDocCount} required files uploaded</div>
+            ${renderRequirementChecklistPanel(formTypeKey, { data: s, compact: true })}
+          </div>
+          <div class="detail-actions" style="margin-top:0; margin-bottom:12px;">
+            ${canUploadDocuments(s) ? `<button class="btn btn-secondary btn-sm" onclick="showToast('Document upload slot opened for ${s.id}')"><i class="fa-solid fa-upload"></i> Upload Documents</button>` : ""}
+            ${confidentialAccess === "allow" ? `<button class="btn btn-outline-navy btn-sm" onclick="showToast('Downloading confidential packet for ${s.id}')"><i class="fa-solid fa-download"></i> Download Confidential</button>` : ""}
+            ${topSecretAccess === "allow" ? `<button class="btn btn-outline-navy btn-sm" onclick="showToast('Downloading top secret annex for ${s.id}')"><i class="fa-solid fa-shield-halved"></i> Download Top Secret</button>` : ""}
+            ${topSecretAccess === "approval" ? `<button class="btn btn-outline-navy btn-sm" onclick="showToast('Top secret download for ${s.id} requires super admin approval.')"><i class="fa-solid fa-key"></i> Top Secret Approval</button>` : ""}
+            
+            ${
+              normalizeRole(currentRole) === "applicant" &&
+              (s.status === "Pending" || s.status === "Under Review" || s.status === "Validated" || s.status === "Payment Requested" || s.status === "Draft" || s.status === "Awaiting Documents")
+                ? `<button class="btn btn-outline-danger btn-sm" onclick="handleCancelSubmission('${s.id}')">
+                    <i class="fa-solid ${s.status === "Draft" ? "fa-trash-can" : "fa-ban"}"></i> 
+                    ${s.status === "Draft" ? "Discard Draft" : "Cancel Application"}
+                   </button>`
+                : ""
+            }
+          </div>
+          ${
+            normalizedRole === "applicant" && s.paymentRequested
+              ? `<div style="margin-bottom:12px;">${renderConditionalPaymentUploadPanel(s, {
+                  inputId: `submission-payment-proof-${s.id}`,
+                  onChange: `handleSubmissionPaymentProofUpload('${s.id}', this)`,
+                })}</div>`
+              : ""
+          }
+          <div style="padding:14px;background:${paymentStyles.bg};border:1px solid ${paymentStyles.border};border-radius:8px;display:flex;align-items:center;gap:10px">
+            <i class="fa-solid ${paymentMeta.icon}" style="color:${paymentStyles.color};font-size:1.2rem"></i>
+            <div><div style="font-weight:700;font-size:.9rem;color:${paymentStyles.color}">${paymentMeta.title}</div><div style="font-size:.8rem;color:var(--gray-400)">${paymentMeta.detail}</div></div>
+            ${(normalizedRole === "admin" || normalizedRole === "superadmin") && paymentMeta.actionLabel ? `<button class="btn btn-sm btn-success" style="margin-left:auto" onclick="togglePaymentStatus('${s.id}')"><i class="fa-solid fa-${paymentVerified ? "rotate-left" : "check"}"></i> ${paymentMeta.actionLabel}</button>` : ""}
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="detail-panel">
+          <h3><i class="fa-solid fa-circle-info"></i> Status</h3>
+          <div style="margin-bottom:16px">${statusBadge(s.status)}</div>
+          <div style="margin-bottom:16px; padding:16px; background:var(--gray-50); border:1px solid var(--gray-100); border-radius:10px;">
+            ${renderApplicantStatusLegend(s.status)}
+          </div>
+          ${
+            copyrightStage
+              ? `<div style="padding:12px 14px; background:rgba(255,127,80,0.06); border:1px solid rgba(255,127,80,0.18); border-radius:10px; margin-bottom:16px;">
+            <div style="font-size:.78rem; font-weight:700; color:var(--gold-dark); text-transform:uppercase; letter-spacing:.08em;">Current Copyright Step</div>
+            <div style="font-size:.95rem; font-weight:700; color:var(--navy); margin-top:4px;">Step ${copyrightStage.step}: ${copyrightStage.title}</div>
+            <div style="font-size:.8rem; color:var(--gray-500); margin-top:4px;">${copyrightStage.owner} - ${copyrightStage.lane}</div>
+          </div>`
+              : ""
+          }
+          ${
+            ipophlStageObj
+              ? `<div style="padding:12px 14px; background:rgba(59,130,246,0.06); border:1px solid rgba(59,130,246,0.18); border-radius:10px; margin-bottom:16px;">
+            <div style="font-size:.78rem; font-weight:700; color:#1d4ed8; text-transform:uppercase; letter-spacing:.08em;">Current IPOPHL Step</div>
+            <div style="font-size:.95rem; font-weight:700; color:var(--navy); margin-top:4px;">Step ${ipophlStageObj.step}: ${ipophlStageObj.title}</div>
+            <div style="font-size:.8rem; color:var(--gray-500); margin-top:4px;">${ipophlStageObj.owner} - ${ipophlStageObj.lane}</div>
+          </div>`
+              : ""
+          }
+          ${
+            canAdvanceSubmission(s) && !frozen
+              ? `
+          <label class="form-group" style="margin-bottom:12px">
+            <span style="font-size:.85rem;font-weight:600;display:block;margin-bottom:6px">Update Status</span>
+            <select onchange="changeStatus('${s.id}', this.value)" style="width:100%">
+              <option ${s.status === "Pending" ? "selected" : ""}>Pending</option>
+              <option ${s.status === "Under Review" ? "selected" : ""}>Under Review</option>
+              <option ${s.status === "Validated" ? "selected" : ""}>Validated</option>
+              <option ${s.status === "Payment Requested" ? "selected" : ""}>Payment Requested</option>
+              <option ${s.status === "Awaiting Documents" ? "selected" : ""}>Awaiting Documents</option>
+              <option ${s.status === "Approved" ? "selected" : ""}>Approved</option>
+              <option ${s.status === "Rejected" ? "selected" : ""}>Rejected</option>
+              ${canArchiveSubmission() ? `<option ${s.status === "Archived" ? "selected" : ""}>Archived</option>` : ""}
+            </select>
+          </label>`
+              : frozen
+                ? '<p style="font-size:.8rem;color:#6366f1;background:rgba(99,102,241,0.06);padding:10px;border-radius:6px;"><i class="fa-solid fa-lock"></i> Status changes are locked for certified submissions.</p>'
+                : ""
+          }
+          ${
+            canAdvanceSubmission(s) && !frozen
+              ? `<div class="detail-actions">
+            <button class="btn btn-secondary btn-sm" onclick="changeStatus('${s.id}','Under Review')"><i class="fa-solid fa-magnifying-glass"></i> Review</button>
+            <button class="btn btn-success btn-sm" onclick="changeStatus('${s.id}','Validated')"><i class="fa-solid fa-circle-check"></i> Validate</button>
+            <button class="btn btn-secondary btn-sm" onclick="requestPayment('${s.id}')"><i class="fa-solid fa-receipt"></i> Request Payment</button>
+            <button class="btn btn-success btn-sm" onclick="changeStatus('${s.id}','Approved')"><i class="fa-solid fa-check"></i> Approve</button>
+            <button class="btn btn-danger btn-sm" onclick="changeStatus('${s.id}','Rejected')"><i class="fa-solid fa-xmark"></i> Reject</button>
+            <button class="btn btn-secondary btn-sm" onclick="requestDocs('${s.id}')"><i class="fa-solid fa-file-circle-plus"></i> Request Docs</button>
+            ${canArchiveSubmission() ? `<button class="btn btn-secondary btn-sm" onclick="archiveSubmission('${s.id}')"><i class="fa-solid fa-box-archive"></i> Archive</button>` : ""}
+          </div>` 
+              : ""
+          }
+        </div>
+        <div class="detail-panel" style="margin-top:20px">
+          <h3><i class="fa-solid fa-comment"></i> Admin Notes</h3>
+          <div class="admin-notes">
+            <textarea placeholder="Add internal notes about this submission..." ${frozen || !canEditSubmission(s) ? "disabled" : ""}></textarea>
+            ${!frozen && canEditSubmission(s) ? `<button class="btn btn-sm btn-primary" onclick="showToast('Notes saved')">Save Notes</button>` : ""}
+          </div>
+        </div>
+        <div class="detail-panel" style="margin-top:20px">
+          <h3><i class="fa-solid fa-timeline"></i> ${normalizedRole !== "evaluator" && s.type === "Copyright" ? "Copyright Operational Flow" : normalizedRole !== "evaluator" && IPOPHL_TYPES.has(s.type) ? "IPOPHL Operational Flow" : "Activity Timeline"}</h3>
+          ${
+            normalizedRole !== "evaluator" && s.type === "Copyright"
+              ? renderCopyrightOperationTimeline(s)
+              : normalizedRole !== "evaluator" && IPOPHL_TYPES.has(s.type)
+                ? renderIPOPHLOperationTimeline(s)
+                : `<div class="timeline">
+            ${s.status === "Approved" ? '<div class="timeline-item"><div class="time">Mar 29, 2026 - 11:00 AM</div><div class="event"><i class="fa-solid fa-lock" style="color:#6366f1"></i> Metadata frozen for certification</div></div>' : ""}
+            <div class="timeline-item"><div class="time">Mar 27, 2026 - 2:32 PM</div><div class="event">Status changed to ${s.status} by Admin Garcia</div></div>
+            <div class="timeline-item"><div class="time">Mar 26, 2026 - 9:45 AM</div><div class="event"><i class="fa-solid fa-receipt" style="color:var(--gold)"></i> Proof of payment verified</div></div>
+            <div class="timeline-item"><div class="time">Mar 25, 2026 - 10:15 AM</div><div class="event">Documents reviewed by Admin Garcia</div></div>
+            <div class="timeline-item"><div class="time">${s.date} - 9:00 AM</div><div class="event">Application submitted by ${s.applicant}</div></div>
+          </div>`
+          }
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderIpGuidelines(filterId = null) {
+  let types = [
+    {
+      id: "patent",
+      icon: "fa-lightbulb",
+      color: "#3b82f6",
+      gradient: "linear-gradient(135deg,#3b82f6,#1d4ed8)",
+      title: "Patent",
+      subtitle: "Protect original inventions & technical breakthroughs",
+      term: "20 years from filing date",
+      requirements: [
+        "Global Novelty — never before disclosed",
+        "Inventive Step — non-obvious to experts",
+        "Industrial Applicability — can be manufactured",
+      ],
+      process: [
+        { n: 1, t: "Disclosure", d: "Document technical details and field of use." },
+        { n: 2, t: "Verification", d: "IP Office checks for novelty and completeness." },
+        { n: 3, t: "Drafting", d: "Prepare formal claims and technical drawings." },
+        { n: 4, t: "Filing", d: "Submit the finalized packet for evaluator review." },
+        { n: 5, t: "Endorsement", d: "IP Office forwards to IPOPHL for registration." }
+      ],
+      docs: [
+        "Invention Disclosure Form (PSU-IPO-PAT-01)",
+        "Technical Drawings / Schematics (PDF)",
+        "Claims & Abstract Document",
+        "Abstract and Claims Statement"
+      ]
+    },
+    {
+      id: "utility",
+      icon: "fa-gears",
+      color: "#6366f1",
+      gradient: "linear-gradient(135deg,#6366f1,#4338ca)",
+      title: "Utility Model",
+      subtitle: "Rapid protection for practical innovations",
+      term: "7 years (non-renewable)",
+      requirements: [
+        "Novelty — new to the world",
+        "Industrial Applicability",
+        "Lower 'Inventive Step' threshold than patents"
+      ],
+      process: [
+        { n: 1, t: "Prototype", d: "Ensure the model is functional and documented." },
+        { n: 2, t: "Drawings", d: "Prepare technical illustrations of the model." },
+        { n: 3, t: "Application", d: "Fill form with specific use-case descriptions." },
+        { n: 4, t: "Review", d: "IP Office verifies the novelty of the model." },
+        { n: 5, t: "Submission", d: "Direct forwarding to IPOPHL registry." }
+      ],
+      docs: [
+        "UM Application Form (PSU-IPO-UM-01)",
+        "Technical Description of Utility",
+        "Functional Drawings / Photos",
+        "Claims Statement"
+      ]
+    },
+    {
+      id: "industrial",
+      icon: "fa-pen-nib",
+      color: "#ec4899",
+      gradient: "linear-gradient(135deg,#ec4899,#be185d)",
+      title: "Industrial Design",
+      subtitle: "Safeguard the unique visual style of products",
+      term: "5 years (renewable up to 15)",
+      requirements: [
+        "Ornamental Novelty — unique visual appeal",
+        "Applied to a practical article",
+        "Non-functional aesthetics only"
+      ],
+      process: [
+        { n: 1, t: "Photography", d: "Capture high-res photos from 7 standard angles." },
+        { n: 2, t: "Statement", d: "Describe the specific ornamental features." },
+        { n: 3, t: "Checklist", d: "Finalize high-fidelity 3D renders or images." },
+        { n: 4, t: "Submission", d: "Upload visual representations to the hub." },
+        { n: 5, t: "Registration", d: "Verified design is sent for national protection." }
+      ],
+      docs: [
+        "ID Application Form (PSU-IPO-ID-01)",
+        "7-Angle Representation (Front, Back, Top, etc)",
+        "Description of Ornamental Aspects",
+        "Description of Design"
+      ]
+    },
+    {
+      id: "trademark",
+      icon: "fa-stamp",
+      color: "#f59e0b",
+      gradient: "linear-gradient(135deg,#f59e0b,#d97706)",
+      title: "Trademark",
+      subtitle: "Protect brands, logos, and corporate identity",
+      term: "10 years (renewable)",
+      requirements: [
+        "Distinctiveness — unique in the marketplace",
+        "Non-descriptive of the actual goods",
+        "Non-deceptive to consumers"
+      ],
+      process: [
+        { n: 1, t: "Mark Design", d: "Define color, font, and icon specifics." },
+        { n: 2, t: "Classification", d: "Identify Nice Classification (goods/services)." },
+        { n: 3, t: "Search", d: "Confirm no conflicting marks exist locally." },
+        { n: 4, t: "Submission", d: "Upload mark specimen + owner details." },
+        { n: 5, t: "Endorsement", d: "IPOPHL receives the verified brand packet." }
+      ],
+      docs: [
+        "TM Application Form (PSU-IPO-TM-01)",
+        "High-Res Logo/Mark Specimen (300DPI)",
+        "Declaration of Intent to Use",
+        "Statement of Goods / Services"
+      ]
+    },
+    {
+      id: "copyright",
+      icon: "fa-copyright",
+      color: "#10b981",
+      gradient: "linear-gradient(135deg,#10b981,#059669)",
+      title: "Copyright",
+      subtitle: "Protect creative works, code, and literature",
+      term: "Lifetime + 50 years",
+      requirements: [
+        "Originality — must be your own creation",
+        "Fixation in tangible form",
+        "Creative expression (not just logic)"
+      ],
+      process: [
+        { n: 1, t: "Finalization", d: "Ensure the work is complete in its final form." },
+        { n: 2, t: "Compilation", d: "Prepare the 'Best Copy' of the work for filing." },
+        { n: 3, t: "Review", d: "IP Office verifies author IDs and affiliations." },
+        { n: 4, t: "Submission", d: "Send the filing packet for evaluator review and validation." },
+        { n: 5, t: "Certified", d: "Forwarded to the National Library after validation and any requested payment." }
+      ],
+      docs: [
+        "CR Registration Form (PSU-IPO-CR-01)",
+        "Full Digital Copy of the Work",
+        "Valid Philippine ID (Digitized)",
+        "Complete Copy of the Work"
+      ]
+    }
+  ];
+
+  return `
+    ${renderBackNav()}
+    <div class="page-header" style="margin-bottom:36px">
+      <span class="m-eyebrow" style="display:block; margin-bottom:12px;">Pre-Filing Intelligence</span>
+      <h1 style="color:var(--navy); font-weight:800; font-size:2.2rem;"><i class="fa-solid fa-book-open" style="color:var(--gold);margin-right:12px"></i>${filterId ? types.find(t => t.id === filterId).title + ' Guidelines' : 'IP Application Guidelines'}</h1>
+      <p style="color:var(--gray-500); font-size:1.05rem;">A comprehensive guide to Intellectual Property protection and filing procedures at Palawan State University.</p>
+    </div>
+
+    ${filterId ? `
+      <div style="margin-bottom: 24px;">
+        <button class="btn btn-outline btn-sm" onclick="navigateTo('guidelines')">
+          <i class="fa-solid fa-arrow-left"></i> View All Guidelines
+        </button>
+      </div>
+    ` : ''}
+
+    <div style="background:linear-gradient(135deg, var(--navy-dark), var(--navy)); border-radius:24px; padding:32px 40px; margin-bottom:48px; color:white; position:relative; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.1);">
+      <div style="position:absolute; top:-40px; right:-40px; width:200px; height:200px; background:rgba(255,127,80,0.1); border-radius:50%;"></div>
+      <h2 style="font-size:1.2rem; font-weight:800; margin-bottom:16px; color:var(--gold); display:flex; align-items:center; gap:10px;">
+        <i class="fa-solid fa-shield-halved"></i> Institutional Protocol
+      </h2>
+      <ul style="color:rgba(255,255,255,0.85); font-size:0.92rem; line-height:1.8; padding-left:20px; list-style:none;">
+        <li style="margin-bottom:8px;"><i class="fa-solid fa-circle-check" style="color:var(--gold); margin-right:10px;"></i> This system is a <strong>pre-filing optimization engine</strong>. Verified packets are forwarded to <strong>IPOPHL</strong> or the <strong>National Library</strong>.</li>
+        <li style="margin-bottom:8px;"><i class="fa-solid fa-circle-check" style="color:var(--gold); margin-right:10px;"></i> Payment is <strong>conditional</strong> and only requested after evaluator review when needed.</li>
+        <li><i class="fa-solid fa-circle-check" style="color:var(--gold); margin-right:10px;"></i> Review is performed <strong>manually</strong> by PSU IP Office specialists.</li>
+      </ul>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:32px; padding-bottom:80px;">
+      ${(filterId ? types.filter(t => t.id === filterId) : types).map(t => `
+        <div style="background:white; border-radius:24px; border:1px solid var(--gray-200); overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.03); transition:transform 0.3s ease;">
+          <div style="background:${t.gradient}; padding:28px 36px; display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+            <div style="width:60px; height:60px; border-radius:18px; background:rgba(255,255,255,0.22); display:flex; align-items:center; justify-content:center; color:white; font-size:1.6rem;">
+              <i class="fa-solid ${t.icon}"></i>
+            </div>
+            <div style="flex:1">
+              <h3 style="color:white; font-size:1.4rem; font-weight:800; margin:0;">${t.title}</h3>
+              <p style="color:rgba(255,255,255,0.85); font-size:0.9rem; margin:4px 0 0;">${t.subtitle}</p>
+            </div>
+            <div style="background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.2); padding:8px 18px; border-radius:50px; color:white; font-size:0.8rem; font-weight:700;">
+              Protection: ${t.term}
+            </div>
+          </div>
+          
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:0;">
+            <div style="padding:32px; border-right:1px solid var(--gray-100);">
+              <h4 style="font-size:0.85rem; font-weight:800; color:var(--navy); text-transform:uppercase; letter-spacing:1px; margin-bottom:20px; display:flex; align-items:center; gap:10px;">
+                <i class="fa-solid fa-clipboard-check" style="color:${t.color}"></i> Qualification
+              </h4>
+              <ul style="list-style:none; padding:0; display:flex; flex-direction:column; gap:12px;">
+                ${t.requirements.map(r => `
+                  <li style="display:flex; gap:10px; font-size:0.9rem; color:var(--gray-700);">
+                    <i class="fa-solid fa-circle" style="color:${t.color}; font-size:0.4rem; margin-top:8px;"></i> ${r}
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+            
+            <div style="padding:32px; border-right:1px solid var(--gray-100); background:rgba(250,250,250,0.5);">
+              <h4 style="font-size:0.85rem; font-weight:800; color:var(--navy); text-transform:uppercase; letter-spacing:1px; margin-bottom:20px; display:flex; align-items:center; gap:10px;">
+                <i class="fa-solid fa-stairs" style="color:${t.color}"></i> Filing Procedure
+              </h4>
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                ${t.process.map(p => `
+                  <div style="display:flex; gap:14px;">
+                    <span style="width:24px; height:24px; border-radius:6px; background:${t.color}; color:white; font-size:0.75rem; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${p.n}</span>
+                    <div>
+                      <strong style="display:block; font-size:0.88rem; color:var(--navy);">${p.t}</strong>
+                      <span style="font-size:0.82rem; color:var(--gray-500); line-height:1.4;">${p.d}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div style="padding:32px;">
+              <h4 style="font-size:0.85rem; font-weight:800; color:var(--navy); text-transform:uppercase; letter-spacing:1px; margin-bottom:20px; display:flex; align-items:center; gap:10px;">
+                <i class="fa-solid fa-file-invoice" style="color:${t.color}"></i> Documentation
+              </h4>
+              <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:24px;">
+                ${t.docs.map(d => `
+                  <div style="display:flex; align-items:center; gap:10px; font-size:0.88rem; color:var(--gray-600); background:var(--gray-50); padding:10px 14px; border-radius:10px; border:1px solid var(--gray-200);">
+                    <i class="fa-solid fa-file-lines" style="color:${t.color}; font-size:0.9rem;"></i> ${d}
+                  </div>
+                `).join('')}
+              </div>
+              <button class="btn btn-primary" style="width:100%; justify-content:center; background:${t.gradient}; border:none;" onclick="navigateTo('login')">
+                <i class="fa-solid fa-plus-circle"></i> Init ${t.title} Sequence
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+
+
+function getFormGuideContent() {
+  const guides = {
+    patent: {
+      title: "Patent Application Guide",
+      icon: "fa-lightbulb",
+      color: "#3b82f6",
+      steps: [
+        "Prepare inventor details (name, ID, department, email)",
+        "Document your invention with detailed description and field of technology",
+        "Prepare technical drawings and claims statement",
+        "Upload all documents in PDF format",
+        "Submit and receive your reference number for tracking",
+      ],
+      docs: [
+        "Patent Application Form (PSU-IPO-PAT-01)",
+        "Invention Disclosure Statement (min 2 pages)",
+        "Technical Drawings / Diagrams",
+        "Abstract (150 words max)",
+        "Claims Statement",
+        "Proof of Concept (optional)",
+        "Prior Art Search Report (optional)",
+      ],
+    },
+    trademark: {
+      title: "Trademark Registration Guide",
+      icon: "fa-stamp",
+      color: "#f59e0b",
+      steps: [
+        "Provide applicant details and ownership type",
+        "Define mark name, type (word/logo/combination), and goods/services",
+        "Upload high-resolution mark specimen (PNG/JPG, 300+ DPI)",
+        "Submit and track your application status",
+      ],
+      docs: [
+        "Trademark Application Form (PSU-IPO-TM-01)",
+        "Mark Specimen / Logo File (min 300 DPI)",
+        "Description of Goods/Services",
+        "Declaration of First Use",
+        "Color Claim Statement (if applicable)",
+      ],
+    },
+    copyright: {
+      title: "Copyright Registration Guide",
+      icon: "fa-copyright",
+      color: "#10b981",
+      steps: [
+        "List all authors/creators with contributions",
+        "Describe the work — title, type, date of creation",
+        "Upload complete copy of the work being registered",
+        "Submit and receive Certificate of Registration",
+      ],
+      docs: [
+        "Copyright Registration Form (PSU-IPO-CR-01)",
+        "Complete Copy of the Work",
+        "Valid Philippine ID (Digitized)",
+        "Declaration of Originality",
+        "Authorship Agreement (for multiple authors)",
+        "Publication History (if published, optional)",
+      ],
+    },
+    utility: {
+      title: "Utility Model Guide",
+      icon: "fa-gears",
+      color: "#6366f1",
+      steps: [
+        "Prepare inventor and technical details",
+        "Describe the technical innovation and its industrial use",
+        "Upload technical drawings/diagrams",
+        "Submit and track application",
+      ],
+      docs: [
+        "Utility Model Application Form",
+        "Technical Description",
+        "Technical Drawings",
+        "Claims Statement",
+      ],
+    },
+    industrial: {
+      title: "Industrial Design Guide",
+      icon: "fa-pen-nib",
+      color: "#ec4899",
+      steps: [
+        "Provide applicant and product details",
+        "Upload high-quality representations (photos/drawings) of the design",
+        "Provide description of design features",
+        "Submit and track application",
+      ],
+      docs: [
+        "Industrial Design Application Form",
+        "Design Representation Files",
+        "Description of Design",
+      ],
+    },
+  };
+  const g = guides[currentFormType] || guides.patent;
+  g.steps = FORM_GUIDE_STEPS[currentFormType] || g.steps;
+  g.docs = getRequiredDocumentsForType(currentFormType);
+  const requiredCount = getRequiredDocumentCount(currentFormType);
+  return `<div class="form-guide-panel">
+    <div class="form-guide-toggle" onclick="this.parentElement.classList.toggle('open')">
+      <span><i class="fa-solid fa-${g.icon}" style="color:${g.color}"></i> <strong>${g.title}</strong> — Required documents & steps</span>
+      <i class="fa-solid fa-chevron-down"></i>
+    </div>
+    <div class="form-guide-body">
+      <div class="form-guide-cols">
+        <div><h4><i class="fa-solid fa-list-ol"></i> Steps</h4><ol class="guide-steps-list">${g.steps.map((s) => `<li>${s}</li>`).join("")}</ol></div>
+        <div><h4><i class="fa-solid fa-file-lines"></i> Required Documents</h4><ul class="guide-docs-list">${g.docs.map((doc, i) => `<li><i class="fa-solid fa-${i < requiredCount ? "check-circle" : "circle"}" style="color:${i < requiredCount ? "var(--green)" : "var(--gray-300)"};font-size:.8rem"></i> ${doc.name}</li>`).join("")}</ul></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isPatentGoogleFlow() {
+  return currentFormType === "patent" && submissionMethod === "online";
+}
+
+function isCopyrightGoogleFlow() {
+  return currentFormType === "copyright" && submissionMethod === "online";
+}
+
+function isUtilityGoogleFlow() {
+  return currentFormType === "utility" && submissionMethod === "online";
+}
+
+function isIndustrialGoogleFlow() {
+  return currentFormType === "industrial" && submissionMethod === "online";
+}
+
+function isAdvancedGuidedFlow() {
+  return (
+    isPatentGoogleFlow() ||
+    isCopyrightGoogleFlow() ||
+    isUtilityGoogleFlow() ||
+    isIndustrialGoogleFlow()
+  );
+}
+
+function renderActiveGuidedForm(
+  backTarget = "filing-hub",
+  backLabel = "Filing Hub",
+) {
+  if (isPatentGoogleFlow()) {
+    return renderPatentGoogleForm(backTarget, backLabel);
+  }
+  if (isCopyrightGoogleFlow()) {
+    return renderCopyrightGoogleForm(backTarget, backLabel);
+  }
+  if (isUtilityGoogleFlow()) {
+    return renderUtilityGoogleForm(backTarget, backLabel);
+  }
+  if (isIndustrialGoogleFlow()) {
+    return renderIndustrialGoogleForm(backTarget, backLabel);
+  }
+  return "";
+}
+
+function getWizardArray(name) {
+  return Array.isArray(wizardData[name]) ? wizardData[name] : [];
+}
+
+function getCheckedValuesByName(name) {
+  return Array.from(
+    document.querySelectorAll(`input[name="${name}"]:checked`),
+  ).map((input) => input.value);
+}
+
+function renderPatentChoice(name, value, label) {
+  const checked = wizardData[name] === value ? "checked" : "";
+  return `
+    <label class="patent-choice">
+      <input type="radio" name="${name}" value="${value}" ${checked} />
+      <span>${label}</span>
+    </label>
+  `;
+}
+
+function renderCopyrightChoice(
+  name,
+  value,
+  label,
+  { multiple = false } = {},
+) {
+  const checked = multiple
+    ? getWizardArray(name).includes(value)
+    : wizardData[name] === value;
+  return `
+    <label class="patent-choice">
+      <input type="${multiple ? "checkbox" : "radio"}" name="${name}" value="${value}" ${checked ? "checked" : ""} />
+      <span>${label}</span>
+    </label>
+  `;
+}
+
+function renderPatentCountryOptions(selectedValue) {
+  const options = [
+    "Philippines",
+    "United States",
+    "Japan",
+    "Singapore",
+    "Korea",
+    "China",
+    "Germany",
+    "Australia",
+  ];
+
+  return options
+    .map(
+      (option) =>
+        `<option value="${option}" ${selectedValue === option ? "selected" : ""}>${option}</option>`,
+    )
+    .join("");
+}
+
+function renderPatentEditorFieldShell(label, body, fullWidth = false) {
+  const modifier = fullWidth ? " patent-editor-field--full" : "";
+  return `
+    <label class="patent-editor-field${modifier}">
+      <span class="patent-editor-field__label">${label}</span>
+      ${body}
+    </label>
+  `;
+}
+
+function renderPatentEditorInput(
+  label,
+  id,
+  value,
+  {
+    type = "text",
+    placeholder = "",
+    fullWidth = false,
+    disabled = false,
+    required = false,
+  } = {},
+) {
+  return renderPatentEditorFieldShell(
+    label,
+    `<input class="patent-editor-field__control" type="${type}" id="${id}" value="${escapeHtml(value || "")}" placeholder="${escapeHtml(placeholder)}" ${disabled ? "disabled" : ""} ${required ? "required" : ""} />`,
+    fullWidth,
+  );
+}
+
+function renderPatentEditorTextarea(
+  label,
+  id,
+  value,
+  { placeholder = "", fullWidth = false, required = false } = {},
+) {
+  return renderPatentEditorFieldShell(
+    label,
+    `<textarea class="patent-editor-field__control patent-editor-field__control--textarea" id="${id}" placeholder="${escapeHtml(placeholder)}" ${required ? "required" : ""}>${escapeHtml(value || "")}</textarea>`,
+    fullWidth,
+  );
+}
+
+function renderPatentEditorSelect(
+  label,
+  id,
+  value,
+  options,
+  { fullWidth = false, required = false } = {},
+) {
+  const optionMarkup = options
+    .map(
+      (option) =>
+        `<option value="${escapeHtml(option.value)}" ${value === option.value ? "selected" : ""}>${escapeHtml(option.label)}</option>`,
+    )
+    .join("");
+
+  return renderPatentEditorFieldShell(
+    label,
+    `<select class="patent-editor-field__control patent-editor-field__control--select" id="${id}" ${required ? "required" : ""}>${optionMarkup}</select>`,
+    fullWidth,
+  );
+}
+
+function renderPatentEditorHeader(title, subtitle) {
+  return `
+    <div class="patent-editor-header">
+      <div>
+        <p class="patent-paper__eyebrow">Patent Application Request</p>
+        <h2>${title}</h2>
+        <p class="patent-paper__sub">${subtitle}</p>
+      </div>
+      <div class="patent-editor-office">
+        ${renderPatentEditorInput("Application No.", "patent-office-app-no", "", { disabled: true })}
+        ${renderPatentEditorInput("Date Received", "patent-office-date-received", "", { type: "text", disabled: true })}
+        ${renderPatentEditorInput("Date Mailed", "patent-office-date-mailed", "", { type: "text", disabled: true })}
+        ${renderPatentEditorInput("IPSO / ITSO Code", "patent-office-code", "", { disabled: true })}
+      </div>
+    </div>
+  `;
+}
+
+function getPatentFormSteps() {
+  return [
+    "Filing Details",
+    "Applicant & Inventor",
+    "Representative & Uploads",
+    "Final Form Preview",
+  ];
+}
+
+function getPatentProgressPercent() {
+  return Math.max(25, Math.min(100, currentWizardStep * 25));
+}
+
+function renderPatentGoogleForm(
+  backTarget = "filing-hub",
+  backLabel = "Filing Hub",
+) {
+  const steps = getPatentFormSteps();
+  const activeStepTitle = steps[currentWizardStep - 1] || steps[0];
+
+  return `
+    ${renderBackNav(backTarget, backLabel)}
+    <div class="patent-gform-shell">
+      <div class="patent-gform-header">
+        <div class="patent-gform-header-bar"></div>
+        <div class="patent-gform-card patent-gform-card--hero">
+          <span class="patent-gform-kicker">Official Form 100</span>
+          <h1>Fillable Patent Form</h1>
+          <p>Fill the patent request online like a real editable form. When you finish, the last step shows a two-page Form 100-style preview based on your reference.</p>
+          <div class="patent-gform-meta">
+            <span><i class="fa-solid fa-file-lines"></i> 4 sections</span>
+            <span><i class="fa-solid fa-table-cells-large"></i> Two-page paper preview</span>
+            <span><i class="fa-solid fa-building-shield"></i> Office-only fields stay blank</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="patent-gform-layout">
+        <div class="patent-gform-main">
+          <div class="patent-step-strip">
+            ${steps
+              .map(
+                (step, index) => `
+                  <div class="patent-step-chip ${index + 1 === currentWizardStep ? "active" : ""} ${index + 1 < currentWizardStep ? "done" : ""}">
+                    <span class="patent-step-chip__num">${index + 1}</span>
+                    <span class="patent-step-chip__label">${step}</span>
+                  </div>
+                `,
+              )
+              .join("")}
+          </div>
+
+          ${renderPatentGoogleStep()}
+
+          <div class="patent-gform-actions">
+            <div class="patent-gform-actions__left">
+              ${
+                currentWizardStep > 1
+                  ? `<button class="btn btn-secondary" onclick="prevWizardStep()"><i class="fa-solid fa-arrow-left"></i> Previous</button>`
+                  : ""
+              }
+            </div>
+            <div class="patent-gform-actions__right">
+              <button class="btn btn-outline-navy" onclick="saveFormDraft()"><i class="fa-solid fa-floppy-disk"></i> Save Draft</button>
+              ${
+                currentWizardStep < 4
+                  ? `<button class="btn btn-primary" onclick="nextWizardStep()">Next Section <i class="fa-solid fa-arrow-right"></i></button>`
+                  : `<button class="btn btn-success" onclick="submitForm()">Submit Form 100 <i class="fa-solid fa-paper-plane"></i></button>`
+              }
+            </div>
+          </div>
+        </div>
+
+        <aside class="patent-gform-sidebar">
+          <div class="patent-gform-card">
+            <span class="patent-gform-side-label">Current Section</span>
+            <h3>${activeStepTitle}</h3>
+            <div class="patent-progress-bar">
+              <span style="width:${getPatentProgressPercent()}%"></span>
+            </div>
+            <p>Step ${currentWizardStep} of 4. You can go back anytime and the final form preview will update.</p>
+          </div>
+
+          <div class="patent-gform-card">
+            <span class="patent-gform-side-label">How This Works</span>
+            <ul class="patent-gform-note-list">
+              <li>The online questions map to the actual Form 100 fields from your PDF.</li>
+              <li>The last step shows the finished two-page paper-style version before submission.</li>
+              <li>Application number, received date, and mailing fields remain blank for office processing.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  `;
+}
+
+function renderPatentGoogleStep() {
+  if (currentWizardStep === 1) return renderPatentFilingDetailsStep();
+  if (currentWizardStep === 2) return renderPatentApplicantInventorStep();
+  if (currentWizardStep === 3) return renderPatentRepresentativeUploadsStep();
+  return renderPatentPreviewStep();
+}
+
+function renderPatentFilingDetailsStep() {
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 1</span>
+      <h2>Filing Details</h2>
+      <p>Fill the top block of Form 100. This section is editable and follows the order of the patent form.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        ${renderPatentEditorHeader("FORM 100", "Editable filing block based on the patent request form. Office-use fields stay blank.")}
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">1. Filing Details</div>
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorInput("Title of Invention", "patent-title", wizardData.title, { placeholder: "Enter the exact invention title used in Form 100", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Application Route</span>
+            <div class="patent-choice-grid">
+              ${renderPatentChoice("applicationRoute", "direct", "Direct")}
+              ${renderPatentChoice("applicationRoute", "pct", "PCT")}
+              ${renderPatentChoice("applicationRoute", "divisional", "Divisional")}
+            </div>
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">With Claim of Priority</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("priorityClaim", "yes", "Yes")}
+              ${renderPatentChoice("priorityClaim", "no", "No")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Parent Application No.", "patent-div-parent-no", wizardData.divisionalParentApplicationNo, { placeholder: "For divisional applications only" })}
+            ${renderPatentEditorInput("Parent Filing Date", "patent-div-parent-date", wizardData.divisionalParentFilingDate, { type: "date" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Priority Number", "patent-priority-number", wizardData.priorityNumber, { placeholder: "If claiming priority, enter the number" })}
+            ${renderPatentEditorInput("Priority Filing Date", "patent-priority-date", wizardData.priorityDate, { type: "date" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Priority Country", "patent-priority-country", wizardData.priorityCountry, { placeholder: "Country of the earlier filing" })}
+            ${renderPatentEditorSelect(
+              "Certified Copy Attached",
+              "patent-priority-certified",
+              wizardData.priorityCertifiedCopy || "",
+              [
+                { value: "", label: "Select one" },
+                { value: "yes", label: "Yes" },
+                { value: "no", label: "No" },
+              ],
+            )}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("International Application No.", "patent-intl-app-no", wizardData.internationalAppNo, { placeholder: "Optional" })}
+            ${renderPatentEditorInput("International Filing Date", "patent-intl-file-date", wizardData.internationalFileDate, { type: "date" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("International Publication No.", "patent-intl-pub-no", wizardData.internationalPublicationNo, { placeholder: "Optional" })}
+            ${renderPatentEditorInput("International Publication Date", "patent-intl-pub-date", wizardData.internationalPublicationDate, { type: "date" })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">2. Applicant Classification</div>
+          <p class="patent-gform-section-copy">These boxes match the applicant-type and entity fields from the patent form.</p>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Applicant Type</span>
+            <div class="patent-choice-grid">
+              ${renderPatentChoice("applicantType", "individual", "Individual")}
+              ${renderPatentChoice("applicantType", "company", "Company / Corporation")}
+              ${renderPatentChoice("applicantType", "school", "School / University")}
+              ${renderPatentChoice("applicantType", "government", "Government")}
+            </div>
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Entity Status</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("entityStatus", "big", "Big Entity")}
+              ${renderPatentChoice("entityStatus", "small", "Small Entity")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Company / Institution Name", "patent-app-company", wizardData.applicantCompany, { placeholder: "Use when filing as an organization or institution" })}
+            ${renderPatentEditorInput("Position / Title", "patent-app-position", wizardData.applicantPosition, { placeholder: "Applicant's official position, if applicable" })}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPatentApplicantInventorStep() {
+  const currentUser = getCurrentUser();
+
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 2</span>
+      <h2>Applicant and Inventor</h2>
+      <p>Fill the applicant and inventor blocks exactly like the patent paper form.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">3. Applicant Information</div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Applicant Sex</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("applicantSex", "male", "Male")}
+              ${renderPatentChoice("applicantSex", "female", "Female")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Last Name", "patent-app-last-name", wizardData.applicantLastName, { placeholder: "Surname" })}
+            ${renderPatentEditorInput("First Name", "patent-app-first-name", wizardData.applicantFirstName, { placeholder: "Given name" })}
+            ${renderPatentEditorInput("Middle Name", "patent-app-middle-name", wizardData.applicantMiddleName, { placeholder: "Optional" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorInput("Address", "patent-app-address", wizardData.applicantAddress, { placeholder: "Street address or mailing address", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("Town / City", "patent-app-town", wizardData.applicantTown, { placeholder: "City or municipality" })}
+            ${renderPatentEditorInput("Province / State", "patent-app-province", wizardData.applicantProvince, { placeholder: "Province or state" })}
+            ${renderPatentEditorInput("ZIP / Postal Code", "patent-app-zip", wizardData.applicantZip, { placeholder: "Postal code" })}
+            ${renderPatentEditorSelect(
+              "Country of Residence",
+              "patent-app-country",
+              wizardData.applicantCountry || "Philippines",
+              [{ value: "", label: "Select country" }].concat(
+                [
+                  "Philippines",
+                  "United States",
+                  "Japan",
+                  "Singapore",
+                  "Korea",
+                  "China",
+                  "Germany",
+                  "Australia",
+                ].map((country) => ({ value: country, label: country })),
+              ),
+            )}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Contact Number", "patent-app-contact", wizardData.applicantContact, { placeholder: "Mobile or landline" })}
+            ${renderPatentEditorInput("Email Address", "patent-app-email", wizardData.applicantEmail || currentUser.email || "", { type: "email", placeholder: "name@example.com" })}
+            ${renderPatentEditorInput("Nationality", "patent-app-nationality", wizardData.applicantNationality, { placeholder: "e.g. Filipino" })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">4. Inventor Information</div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Inventor Sex</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("inventorSex", "male", "Male")}
+              ${renderPatentChoice("inventorSex", "female", "Female")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Last Name", "patent-inv-last-name", wizardData.inventorLastName, { placeholder: "Surname" })}
+            ${renderPatentEditorInput("First Name", "patent-inv-first-name", wizardData.inventorFirstName, { placeholder: "Given name" })}
+            ${renderPatentEditorInput("Middle Name", "patent-inv-middle-name", wizardData.inventorMiddleName, { placeholder: "Optional" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorInput("Address", "patent-inv-address", wizardData.inventorAddress, { placeholder: "Street address or mailing address", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("Town / City", "patent-inv-town", wizardData.inventorTown, { placeholder: "City or municipality" })}
+            ${renderPatentEditorInput("Province / State", "patent-inv-province", wizardData.inventorProvince, { placeholder: "Province or state" })}
+            ${renderPatentEditorInput("ZIP / Postal Code", "patent-inv-zip", wizardData.inventorZip, { placeholder: "Postal code" })}
+            ${renderPatentEditorSelect(
+              "Country of Residence",
+              "patent-inv-country",
+              wizardData.inventorCountry || "Philippines",
+              [{ value: "", label: "Select country" }].concat(
+                [
+                  "Philippines",
+                  "United States",
+                  "Japan",
+                  "Singapore",
+                  "Korea",
+                  "China",
+                  "Germany",
+                  "Australia",
+                ].map((country) => ({ value: country, label: country })),
+              ),
+            )}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Contact Number", "patent-inv-contact", wizardData.inventorContact, { placeholder: "Mobile or landline" })}
+            ${renderPatentEditorInput("Email Address", "patent-inv-email", wizardData.inventorEmail, { type: "email", placeholder: "name@example.com" })}
+            ${renderPatentEditorInput("Nationality", "patent-inv-nationality", wizardData.inventorNationality, { placeholder: "e.g. Filipino" })}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPatentRepresentativeUploadsStep() {
+  const requiredCount = getRequiredDocumentCount("patent");
+  const uploadedCount = getUploadedRequiredCount("patent");
+
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 3</span>
+      <h2>Representative and Uploads</h2>
+      <p>Fill the representative block if needed, then attach the filing packet that goes with the patent form.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">5. Agent / Representative</div>
+          <p class="patent-gform-section-copy">Leave this section blank if the applicant is filing without an agent.</p>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Registration No.", "patent-agent-no", wizardData.agentRegistrationNo, { placeholder: "Optional" })}
+            ${renderPatentEditorInput("Company / Office", "patent-agent-company", wizardData.agentCompany, { placeholder: "Law office or representative organization" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Position / Title", "patent-agent-position", wizardData.agentPosition, { placeholder: "Optional" })}
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Sex</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderPatentChoice("agentSex", "male", "Male")}
+                ${renderPatentChoice("agentSex", "female", "Female")}
+              </div>
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Last Name", "patent-agent-last-name", wizardData.agentLastName, { placeholder: "Surname" })}
+            ${renderPatentEditorInput("First Name", "patent-agent-first-name", wizardData.agentFirstName, { placeholder: "Given name" })}
+            ${renderPatentEditorInput("Middle Name", "patent-agent-middle-name", wizardData.agentMiddleName, { placeholder: "Optional" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorInput("Address", "patent-agent-address", wizardData.agentAddress, { placeholder: "Street address or mailing address", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("Town / City", "patent-agent-town", wizardData.agentTown, { placeholder: "City or municipality" })}
+            ${renderPatentEditorInput("Province / State", "patent-agent-province", wizardData.agentProvince, { placeholder: "Province or state" })}
+            ${renderPatentEditorInput("ZIP / Postal Code", "patent-agent-zip", wizardData.agentZip, { placeholder: "Postal code" })}
+            ${renderPatentEditorSelect(
+              "Country of Residence",
+              "patent-agent-country",
+              wizardData.agentCountry || "Philippines",
+              [{ value: "", label: "Select country" }].concat(
+                [
+                  "Philippines",
+                  "United States",
+                  "Japan",
+                  "Singapore",
+                  "Korea",
+                  "China",
+                  "Germany",
+                  "Australia",
+                ].map((country) => ({ value: country, label: country })),
+              ),
+            )}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Contact Number", "patent-agent-contact", wizardData.agentContact, { placeholder: "Mobile or landline" })}
+            ${renderPatentEditorInput("Email Address", "patent-agent-email", wizardData.agentEmail, { type: "email", placeholder: "name@example.com" })}
+            ${renderPatentEditorInput("Nationality", "patent-agent-nationality", wizardData.agentNationality, { placeholder: "Optional" })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">6. Filing Packet</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px; margin-bottom:20px;">
+            <div style="padding:16px; background:var(--gray-50); border:1px solid var(--gray-100); border-radius:14px;">
+              <div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.08em; color:var(--gray-400); margin-bottom:8px;">Required Uploads</div>
+              <div style="font-size:1.7rem; font-weight:800; color:var(--navy);">${uploadedCount}/${requiredCount}</div>
+              <div style="font-size:0.8rem; color:var(--gray-500); margin-top:6px;">Patent requirement files uploaded</div>
+            </div>
+            <div style="padding:16px; background:var(--gray-50); border:1px solid var(--gray-100); border-radius:14px;">
+              <div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.08em; color:var(--gray-400); margin-bottom:8px;">Payment Status</div>
+              <div style="font-size:1rem; font-weight:800; color:var(--navy);">${wizardData.paymentRequested ? "Payment Requested" : "Not Requested"}</div>
+              <div style="font-size:0.8rem; color:var(--gray-500); margin-top:6px;">Validation happens before any payment request</div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:20px;">
+            ${renderRequirementChecklistPanel("patent")}
+          </div>
+
+          <div style="margin-bottom:20px;">
+            ${renderDynamicRequirementUploaders("patent")}
+          </div>
+
+          <div id="uploadStatus" style="margin-top:20px;">
+            ${renderUploadedFiles()}
+          </div>
+
+          <div style="margin-top:20px;">
+            ${renderConditionalPaymentUploadPanel(wizardData, {
+              inputId: "patent-deposit-input",
+              onChange: "handleDepositUpload(this)",
+            })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two" style="margin-top:20px;">
+            ${renderPatentEditorInput("Number of Drawings", "patent-drawings-count", wizardData.drawingsCount, { placeholder: "Optional" })}
+            ${renderPatentEditorInput("Number of Claims", "patent-claims-count", wizardData.claimsCount, { placeholder: "Optional" })}
+          </div>
+
+        <div class="patent-editor-grid patent-editor-grid--one">
+          ${renderPatentEditorTextarea("Notes for the Filing Packet", "patent-supporting-notes", wizardData.supportingNotes, { placeholder: "Optional internal notes or attachment remarks...", fullWidth: true })}
+        </div>
+      </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">7. Additional Declarations</div>
+          <p class="patent-gform-section-copy">These answers populate the second page of the final Form 100 preview.</p>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Figure Number Suggested for Abstract Publication", "patent-figure-number", wizardData.figureNumber, { placeholder: "Optional" })}
+            ${renderPatentEditorInput(
+              "Signature Over Printed Name",
+              "patent-signature-name",
+              wizardData.signaturePrintedName ||
+                [
+                  wizardData.applicantFirstName,
+                  wizardData.applicantMiddleName,
+                  wizardData.applicantLastName,
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+                  .trim(),
+              { placeholder: "Printed name for the declaration block" },
+            )}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Certificate Delivery Preference</span>
+            <div class="patent-choice-grid">
+              ${renderPatentChoice("certificateDelivery", "pickup", "Pickup at IPOPHL")}
+              ${renderPatentChoice("certificateDelivery", "applicant-mail", "Mail to Applicant")}
+              ${renderPatentChoice("certificateDelivery", "agent-mail", "Mail to Agent / Representative")}
+            </div>
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Biological Materials / Genetic Resources</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("biologicalMaterial", "yes", "Yes")}
+              ${renderPatentChoice("biologicalMaterial", "no", "No")}
+            </div>
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Nature / Source of Origin", "patent-bio-details", wizardData.biologicalMaterialDetails, { placeholder: "If yes, specify the nature and source of origin of the biological materials or genetic resources.", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Traditional Knowledge</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("traditionalKnowledge", "yes", "Yes")}
+              ${renderPatentChoice("traditionalKnowledge", "no", "No")}
+            </div>
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Traditional Knowledge Details", "patent-traditional-details", wizardData.traditionalKnowledgeDetails, { placeholder: "If yes, specify the nature and source or origin of the traditional knowledge.", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Indigenous Knowledge Systems and Practices</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("indigenousKnowledge", "yes", "Yes")}
+              ${renderPatentChoice("indigenousKnowledge", "no", "No")}
+            </div>
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Indigenous Knowledge Details", "patent-indigenous-details", wizardData.indigenousKnowledgeDetails, { placeholder: "If yes, describe the indigenous knowledge systems and practices involved.", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Privacy Statement</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("privacyAgreement", "agree", "Agree")}
+              ${renderPatentChoice("privacyAgreement", "disagree", "Disagree")}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPatentPaperField(label, value, fullWidth = false) {
+  const modifier = fullWidth ? " patent-paper-field--full" : "";
+  return `
+    <div class="patent-paper-field${modifier}">
+      <span class="patent-paper-field__label">${label}</span>
+      <span class="patent-paper-field__value">${escapeHtml(value || " ")}</span>
+    </div>
+  `;
+}
+
+function formatPatentOfficialDate(value) {
+  if (!value) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value.replace(/-/g, "/");
+  }
+  return value;
+}
+
+function buildPatentIdentityKey(parts) {
+  return (parts || [])
+    .map((part) => String(part || "").trim().toLowerCase())
+    .filter(Boolean)
+    .join("|");
+}
+
+function renderPatentOfficialSectionBar(title, note = "") {
+  return `
+    <div class="patent-official-section-bar">
+      <span>${escapeHtml(title)}</span>
+      ${note ? `<span class="patent-official-section-bar__note">${escapeHtml(note)}</span>` : ""}
+    </div>
+  `;
+}
+
+function renderPatentOfficialMark(label, checked, { round = false } = {}) {
+  return `
+    <span class="patent-official-mark ${checked ? "checked" : ""} ${round ? "patent-official-mark--round" : ""}">
+      <span class="patent-official-mark__box"></span>
+      <span>${escapeHtml(label)}</span>
+    </span>
+  `;
+}
+
+function renderPatentOfficialCell(
+  label,
+  value,
+  { span = 1, raw = false, cellClass = "", valueClass = "" } = {},
+) {
+  const spanClass = span > 1 ? ` patent-official-cell--span-${span}` : "";
+  const output = raw ? value : escapeHtml(value || " ");
+  return `
+    <div class="patent-official-cell${spanClass}${cellClass ? ` ${cellClass}` : ""}">
+      <div class="patent-official-cell__label">${escapeHtml(label)}</div>
+      <div class="patent-official-cell__value${valueClass ? ` ${valueClass}` : ""}">${output || "&nbsp;"}</div>
+    </div>
+  `;
+}
+
+function renderPatentOfficialOfficeRow(label, value) {
+  return `
+    <div class="patent-official-office-row">
+      <span>${escapeHtml(label)}</span>
+      <span>${escapeHtml(value || " ")}</span>
+    </div>
+  `;
+}
+
+function renderPatentSubmissionList() {
+  const files = wizardData.files || [];
+  const items = [];
+
+  if (files.length) {
+    items.push(...files.map((file) => `Attachment: ${file.name}`));
+  }
+
+  if (getPaymentProofFile(wizardData)?.name) {
+    items.push(`Proof of payment: ${getPaymentProofFile(wizardData).name}`);
+  } else if (wizardData.paymentRequested) {
+    items.push("Proof of payment: awaiting applicant upload");
+  }
+
+  if (wizardData.drawingsCount) {
+    items.push(`Drawings count: ${wizardData.drawingsCount}`);
+  }
+
+  if (wizardData.claimsCount) {
+    items.push(`Claims count: ${wizardData.claimsCount}`);
+  }
+
+  if (!items.length) {
+    return `<div class="patent-preview-note"><i class="fa-solid fa-circle-info"></i> No attachments were listed in this preview yet.</div>`;
+  }
+
+  return `
+    <ul class="patent-preview-list">
+      ${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+    </ul>
+  `;
+}
+
+function renderPatentFormSheet() {
+  const applicantKey = buildPatentIdentityKey([
+    wizardData.applicantLastName,
+    wizardData.applicantFirstName,
+    wizardData.applicantMiddleName,
+  ]);
+  const inventorKey = buildPatentIdentityKey([
+    wizardData.inventorLastName,
+    wizardData.inventorFirstName,
+    wizardData.inventorMiddleName,
+  ]);
+  const applicantIsInventor =
+    Boolean(applicantKey) &&
+    Boolean(inventorKey) &&
+    applicantKey === inventorKey;
+  const applicationRoute =
+    wizardData.applicationRoute ||
+    (wizardData.divisionalParentApplicationNo ||
+    wizardData.divisionalParentFilingDate
+      ? "divisional"
+      : wizardData.internationalAppNo ||
+          wizardData.internationalFileDate ||
+          wizardData.internationalPublicationNo ||
+          wizardData.internationalPublicationDate
+        ? "pct"
+        : "direct");
+  const hasPriorityClaim =
+    wizardData.priorityClaim === "yes" ||
+    Boolean(
+      wizardData.priorityNumber ||
+        wizardData.priorityDate ||
+        wizardData.priorityCountry,
+    );
+  const priorityRows = [
+    {
+      number: wizardData.priorityNumber,
+      date: formatPatentOfficialDate(wizardData.priorityDate),
+      country: wizardData.priorityCountry,
+      certified: wizardData.priorityCertifiedCopy,
+    },
+    { number: "", date: "", country: "", certified: "" },
+    { number: "", date: "", country: "", certified: "" },
+  ];
+  const priorityCertifiedMarkup = (value) => `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Yes", value === "yes", { round: true })}
+      ${renderPatentOfficialMark("No", value === "no", { round: true })}
+    </div>
+  `;
+  const applicantTypeMarkup = [
+    ["individual", "Individual"],
+    ["company", "Company / Corporation"],
+    ["school", "School"],
+    ["government", "Government"],
+  ]
+    .map(([value, label]) =>
+      renderPatentOfficialMark(label, wizardData.applicantType === value),
+    )
+    .join("");
+  const entityMarkup = `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Big", wizardData.entityStatus === "big", { round: true })}
+      ${renderPatentOfficialMark("Small", wizardData.entityStatus === "small", { round: true })}
+    </div>
+  `;
+  const applicantSexMarkup = `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Male", wizardData.applicantSex === "male", { round: true })}
+      ${renderPatentOfficialMark("Female", wizardData.applicantSex === "female", { round: true })}
+    </div>
+  `;
+  const inventorSexMarkup = `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Male", wizardData.inventorSex === "male", { round: true })}
+      ${renderPatentOfficialMark("Female", wizardData.inventorSex === "female", { round: true })}
+    </div>
+  `;
+  const agentSexMarkup = `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Male", wizardData.agentSex === "male", { round: true })}
+      ${renderPatentOfficialMark("Female", wizardData.agentSex === "female", { round: true })}
+    </div>
+  `;
+
+  return `
+    <div class="patent-paper-wrap patent-paper-wrap--official">
+      <div class="patent-paper patent-paper--official">
+        <div class="patent-official-header">
+          <div class="patent-official-brand">
+            <img src="images/ipophl_logo.png" alt="IPOPHL logo" class="patent-official-brand__logo" />
+            <div class="patent-official-brand__copy">
+              <div class="patent-official-brand__agency">Intellectual Property Office of the Philippines</div>
+              <div class="patent-official-brand__meta">28 Upper McKinley Rd., Fort Bonifacio, Taguig City 1634 PH</div>
+              <div class="patent-official-brand__meta">+63 (2) 7238-6300 | ask@ipophil.gov.ph</div>
+              <div class="patent-official-brand__title">PATENT APPLICATION REQUEST</div>
+            </div>
+          </div>
+
+          <div class="patent-official-office">
+            <div class="patent-official-office__form">IPOPHL Form 100</div>
+            <div class="patent-official-office__label">For IPOPHL use only</div>
+            <div class="patent-official-office__table">
+              ${renderPatentOfficialOfficeRow("Application No.", "")}
+              ${renderPatentOfficialOfficeRow("Date Received", "")}
+              ${renderPatentOfficialOfficeRow("Date Mailed", "")}
+              ${renderPatentOfficialOfficeRow("IPSO / ITSO Code", "")}
+            </div>
+          </div>
+        </div>
+
+        <div class="patent-official-route">
+          ${renderPatentOfficialMark("Direct", applicationRoute === "direct")}
+          ${renderPatentOfficialMark("PCT", applicationRoute === "pct")}
+          ${renderPatentOfficialMark("Divisional", applicationRoute === "divisional")}
+          ${renderPatentOfficialMark("w/ Claim of Priority", hasPriorityClaim)}
+        </div>
+
+        ${renderPatentOfficialSectionBar("TITLE OF INVENTION")}
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Title of Invention", wizardData.title)}
+        </div>
+
+        ${renderPatentOfficialSectionBar("DIVISIONAL INFORMATION", "For divisional applications, if applicable")}
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Parent Application No.", wizardData.divisionalParentApplicationNo)}
+          ${renderPatentOfficialCell("Parent Application Filing Date (yyyy/mm/dd)", formatPatentOfficialDate(wizardData.divisionalParentFilingDate))}
+        </div>
+
+        ${renderPatentOfficialSectionBar("PCT INFORMATION", "For National Phase Entry applications, if applicable")}
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("International Application Number", wizardData.internationalAppNo)}
+          ${renderPatentOfficialCell("International Filing Date (yyyy/mm/dd)", formatPatentOfficialDate(wizardData.internationalFileDate))}
+        </div>
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("International Publication Number", wizardData.internationalPublicationNo)}
+          ${renderPatentOfficialCell("International Publication Date (yyyy/mm/dd)", formatPatentOfficialDate(wizardData.internationalPublicationDate))}
+        </div>
+
+        ${renderPatentOfficialSectionBar("PRIORITY CLAIM/S", "If applicable")}
+        <div class="patent-official-row patent-official-row--priority-head">
+          <div class="patent-official-head-cell">Prior Foreign Application Number/s</div>
+          <div class="patent-official-head-cell">Foreign Filing Date (yyyy/mm/dd)</div>
+          <div class="patent-official-head-cell">Country</div>
+          <div class="patent-official-head-cell">Certified Copy Attached?</div>
+        </div>
+        ${priorityRows
+          .map(
+            (row) => `
+              <div class="patent-official-row patent-official-row--priority">
+                ${renderPatentOfficialCell("", row.number, { cellClass: "patent-official-cell--compact" })}
+                ${renderPatentOfficialCell("", row.date, { cellClass: "patent-official-cell--compact" })}
+                ${renderPatentOfficialCell("", row.country, { cellClass: "patent-official-cell--compact" })}
+                ${renderPatentOfficialCell("", priorityCertifiedMarkup(row.certified), {
+                  raw: true,
+                  cellClass: "patent-official-cell--compact",
+                  valueClass: "patent-official-cell__value--choices",
+                })}
+              </div>
+            `,
+          )
+          .join("")}
+        <div class="patent-official-note-line">To add more priority claim/s, use IPOPHL Form 120 - Supplemental Priority Form</div>
+
+        ${renderPatentOfficialSectionBar("APPLICANT INFORMATION", "For individual applicants, you may skip Name of Company/Government/School and Position fields")}
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Type of Applicant", applicantTypeMarkup, {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Name of Company / Corporation / Government Agency / School", wizardData.applicantCompany, { span: 3 })}
+          ${renderPatentOfficialCell("Entity", entityMarkup, {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Position", wizardData.applicantPosition)}
+          ${renderPatentOfficialCell("Sex", applicantSexMarkup, {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Last Name", wizardData.applicantLastName)}
+          ${renderPatentOfficialCell("First Name", wizardData.applicantFirstName)}
+          ${renderPatentOfficialCell("Middle Name", wizardData.applicantMiddleName)}
+          ${renderPatentOfficialCell("The Applicant is also the Inventor", renderPatentOfficialMark("Yes", applicantIsInventor), {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Address (Complete street info, village, subdivision, barangay)", wizardData.applicantAddress)}
+        </div>
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Town / City", wizardData.applicantTown)}
+          ${renderPatentOfficialCell("Province / State", wizardData.applicantProvince)}
+          ${renderPatentOfficialCell("Zip Code", wizardData.applicantZip)}
+          ${renderPatentOfficialCell("Country of Residence", wizardData.applicantCountry)}
+        </div>
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell("Contact No.", wizardData.applicantContact)}
+          ${renderPatentOfficialCell("Email Address", wizardData.applicantEmail)}
+          ${renderPatentOfficialCell("Nationality", wizardData.applicantNationality)}
+        </div>
+        <div class="patent-official-note-line">At least one applicant is mandatory. The applicant with no agent or authorized representative must inform the office of any changes in the contact information.</div>
+
+        ${renderPatentOfficialSectionBar("INVENTOR INFORMATION", "If the inventor is not the same as the applicant")}
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Last Name", wizardData.inventorLastName)}
+          ${renderPatentOfficialCell("First Name", wizardData.inventorFirstName)}
+          ${renderPatentOfficialCell("Middle Name", wizardData.inventorMiddleName)}
+          ${renderPatentOfficialCell("Sex", inventorSexMarkup, {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Address (Complete street info, village, subdivision, barangay)", wizardData.inventorAddress)}
+        </div>
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Town / City", wizardData.inventorTown)}
+          ${renderPatentOfficialCell("Province / State", wizardData.inventorProvince)}
+          ${renderPatentOfficialCell("Zip Code", wizardData.inventorZip)}
+          ${renderPatentOfficialCell("Country of Residence", wizardData.inventorCountry)}
+        </div>
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell("Contact No.", wizardData.inventorContact)}
+          ${renderPatentOfficialCell("Email Address", wizardData.inventorEmail)}
+          ${renderPatentOfficialCell("Nationality", wizardData.inventorNationality)}
+        </div>
+        <div class="patent-official-note-line">At least one inventor is mandatory. To add more inventors, use IPOPHL Form 110 - Supplemental Sheet.</div>
+
+        ${renderPatentOfficialSectionBar("RESIDENT AGENT / AUTHORIZED REPRESENTATIVE", "If supplied, all correspondences will be sent to this contact")}
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Agent Number (if available)", wizardData.agentRegistrationNo)}
+          ${renderPatentOfficialCell("Company Name (The law firm, if applicable)", wizardData.agentCompany, { span: 3 })}
+        </div>
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Position", wizardData.agentPosition)}
+          ${renderPatentOfficialCell("Sex", agentSexMarkup, {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell("Last Name", wizardData.agentLastName)}
+          ${renderPatentOfficialCell("First Name", wizardData.agentFirstName)}
+          ${renderPatentOfficialCell("Middle Name", wizardData.agentMiddleName)}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Address (Complete street info, village, subdivision, barangay)", wizardData.agentAddress)}
+        </div>
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Town / City", wizardData.agentTown)}
+          ${renderPatentOfficialCell("Province / State", wizardData.agentProvince)}
+          ${renderPatentOfficialCell("Zip Code", wizardData.agentZip)}
+          ${renderPatentOfficialCell("Country of Residence", wizardData.agentCountry)}
+        </div>
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell("Contact No.", wizardData.agentContact)}
+          ${renderPatentOfficialCell("Email Address", wizardData.agentEmail)}
+          ${renderPatentOfficialCell("Nationality", wizardData.agentNationality)}
+        </div>
+        <div class="patent-official-note-line">Agent or authorized representative must inform the office of any changes in the contact information.</div>
+
+        ${renderPatentOfficialSectionBar("FILING PACKET", "System-only summary for this guided submission")}
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Number of Drawings", wizardData.drawingsCount)}
+          ${renderPatentOfficialCell("Number of Claims", wizardData.claimsCount)}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Supporting Notes", wizardData.supportingNotes)}
+        </div>
+        <div class="patent-official-note-line">Rendered from the guided online patent form using the Form 100 layout style shown in your reference.</div>
+        ${renderPatentOfficialFooter(1)}
+      </div>
+    </div>
+  `;
+}
+
+function renderPatentPreviewStep() {
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 4</span>
+      <h2>Final Form Preview</h2>
+      <p>This is the two-page Form 100-style output that follows the IPOPHL paper layout from your reference. Go back to any section if you want to correct the final form before submitting.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      ${renderPatentFormSheetBundle()}
+    </div>
+
+    <div class="patent-gform-card">
+      <h3>Submission Summary</h3>
+      ${renderPatentSubmissionList()}
+      ${
+        wizardData.supportingNotes
+          ? `<div class="patent-preview-note"><i class="fa-solid fa-note-sticky"></i> ${escapeHtml(wizardData.supportingNotes)}</div>`
+          : ""
+      }
+    </div>
+  `;
+}
+
+function renderCopyrightEditorHeader(title, subtitle) {
+  return `
+    <div class="patent-editor-header">
+      <div>
+        <p class="patent-paper__eyebrow">Bureau of Copyright and Related Rights</p>
+        <h2>${title}</h2>
+        <p class="patent-paper__sub">${subtitle}</p>
+      </div>
+      <div class="patent-editor-office">
+        ${renderPatentEditorInput("Submission Type", "copyright-office-submission-type", wizardData.copyrightSubmissionType || "", { disabled: true })}
+        ${renderPatentEditorInput("Region / IPSO", "copyright-office-region", "", { disabled: true })}
+        ${renderPatentEditorInput("ITSO", "copyright-office-itso", "", { disabled: true })}
+        ${renderPatentEditorInput("Form Tag", "copyright-office-form-tag", "BCRR FORM 2025-1", { disabled: true })}
+      </div>
+    </div>
+  `;
+}
+
+function getCopyrightFormSteps() {
+  return [
+    "Submission & Owner",
+    "Author & Work",
+    "Declarations & Uploads",
+    "Final BCRR Preview",
+  ];
+}
+
+function getCopyrightProgressPercent() {
+  return Math.max(25, Math.min(100, currentWizardStep * 25));
+}
+
+function renderCopyrightGoogleForm(
+  backTarget = "filing-hub",
+  backLabel = "Filing Hub",
+) {
+  const steps = getCopyrightFormSteps();
+  const activeStepTitle = steps[currentWizardStep - 1] || steps[0];
+
+  return `
+    ${renderBackNav(backTarget, backLabel)}
+    <div class="patent-gform-shell">
+      <div class="patent-gform-header">
+        <div class="patent-gform-header-bar" style="background:linear-gradient(135deg, #10b981, #0f766e);"></div>
+        <div class="patent-gform-card patent-gform-card--hero">
+          <span class="patent-gform-kicker">BCRR FORM 2025-1</span>
+          <h1>Fillable Copyright Form</h1>
+          <p>Complete the Copyright Registry Enrollment Form online, then review a three-page BCRR-style preview based on your sample before submission.</p>
+          <div class="patent-gform-meta">
+            <span><i class="fa-solid fa-copyright"></i> 4 guided sections</span>
+            <span><i class="fa-solid fa-file-lines"></i> 3-page registry preview</span>
+            <span><i class="fa-solid fa-building-shield"></i> BCRR enrollment layout</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="patent-gform-layout">
+        <div class="patent-gform-main">
+          <div class="patent-step-strip">
+            ${steps
+              .map(
+                (step, index) => `
+                  <div class="patent-step-chip ${index + 1 === currentWizardStep ? "active" : ""} ${index + 1 < currentWizardStep ? "done" : ""}">
+                    <span class="patent-step-chip__num">${index + 1}</span>
+                    <span class="patent-step-chip__label">${step}</span>
+                  </div>
+                `,
+              )
+              .join("")}
+          </div>
+
+          ${renderCopyrightGoogleStep()}
+
+          <div class="patent-gform-actions">
+            <div class="patent-gform-actions__left">
+              ${
+                currentWizardStep > 1
+                  ? `<button class="btn btn-secondary" onclick="prevWizardStep()"><i class="fa-solid fa-arrow-left"></i> Previous</button>`
+                  : ""
+              }
+            </div>
+            <div class="patent-gform-actions__right">
+              <button class="btn btn-outline-navy" onclick="saveFormDraft()"><i class="fa-solid fa-floppy-disk"></i> Save Draft</button>
+              ${
+                currentWizardStep < 4
+                  ? `<button class="btn btn-primary" onclick="nextWizardStep()">Next Section <i class="fa-solid fa-arrow-right"></i></button>`
+                  : `<button class="btn btn-success" onclick="submitForm()">Submit Copyright Form <i class="fa-solid fa-paper-plane"></i></button>`
+              }
+            </div>
+          </div>
+        </div>
+
+        <aside class="patent-gform-sidebar">
+          <div class="patent-gform-card">
+            <span class="patent-gform-side-label">Current Section</span>
+            <h3>${activeStepTitle}</h3>
+            <div class="patent-progress-bar">
+              <span style="width:${getCopyrightProgressPercent()}%; background:linear-gradient(135deg, #10b981, #0f766e);"></span>
+            </div>
+            <p>Step ${currentWizardStep} of 4. The final step shows your completed three-page copyright registry form.</p>
+          </div>
+
+          <div class="patent-gform-card">
+            <span class="patent-gform-side-label">How This Works</span>
+            <ul class="patent-gform-note-list">
+              <li>The guided fields map to the BCRR enrollment form sections in your screenshots.</li>
+              <li>The last step composes a three-page registry-style preview for final checking.</li>
+              <li>Required uploads still follow the system checklist before submission is allowed.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  `;
+}
+
+function renderCopyrightGoogleStep() {
+  if (currentWizardStep === 1) return renderCopyrightSubmissionOwnerStep();
+  if (currentWizardStep === 2) return renderCopyrightAuthorWorkStep();
+  if (currentWizardStep === 3) return renderCopyrightDeclarationsUploadsStep();
+  return renderCopyrightPreviewStep();
+}
+
+function renderCopyrightSubmissionOwnerStep() {
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 1</span>
+      <h2>Submission and Copyright Owner</h2>
+      <p>Fill the filing route, applicant profile, and copyright owner block from page 1 of the BCRR form.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        ${renderCopyrightEditorHeader("Copyright Registry Enrollment Form", "Editable page 1 header and ownership details based on the BCRR form.")}
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">1. Filing Route</div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Submission Type</span>
+            <div class="patent-choice-grid">
+              ${renderCopyrightChoice("copyrightSubmissionType", "electronic", "Electronic filing")}
+              ${renderCopyrightChoice("copyrightSubmissionType", "ipso", "Through IPSO")}
+              ${renderCopyrightChoice("copyrightSubmissionType", "itso", "Through ITSO")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Region / IPSO", "copyright-submission-region", wizardData.copyrightSubmissionRegion, { placeholder: "If routed through IPSO" })}
+            ${renderPatentEditorInput("ITSO / Office", "copyright-submission-itso", wizardData.copyrightSubmissionItso, { placeholder: "If routed through ITSO" })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Type of Application</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderCopyrightChoice("copyrightApplicationScale", "single", "Single Filing")}
+              ${renderCopyrightChoice("copyrightApplicationScale", "bulk", "Bulk Filing")}
+            </div>
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Application Scope</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderCopyrightChoice("copyrightApplicationScope", "local", "Local Filing")}
+              ${renderCopyrightChoice("copyrightApplicationScope", "international", "International Filing")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Hard Copy Certificate Requested</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightHardCopyRequested", "no", "No")}
+                ${renderCopyrightChoice("copyrightHardCopyRequested", "yes", "Yes")}
+              </div>
+            </div>
+            ${renderPatentEditorInput("Quantity", "copyright-hard-copy-qty", wizardData.copyrightHardCopyQty, { placeholder: "If yes, indicate quantity" })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">2. Applicant Profile</div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Type of Applicant</span>
+            <div class="patent-choice-grid">
+              ${renderCopyrightChoice("copyrightApplicantTypes", "author", "Author / Creator / Rights Holder", { multiple: true })}
+              ${renderCopyrightChoice("copyrightApplicantTypes", "licensee", "Licensee", { multiple: true })}
+              ${renderCopyrightChoice("copyrightApplicantTypes", "employer", "Employer", { multiple: true })}
+              ${renderCopyrightChoice("copyrightApplicantTypes", "heirs", "Heirs", { multiple: true })}
+              ${renderCopyrightChoice("copyrightApplicantTypes", "owner", "Copyright Owner / Assignee", { multiple: true })}
+              ${renderCopyrightChoice("copyrightApplicantTypes", "mortgagee", "Mortgagee", { multiple: true })}
+              ${renderCopyrightChoice("copyrightApplicantTypes", "agent", "Agent / Representative", { multiple: true })}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Asset Size of Copyright Owner</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightAssetSize", "small", "Small")}
+                ${renderCopyrightChoice("copyrightAssetSize", "big", "Big")}
+              </div>
+            </div>
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Owner Mode</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightOwnerMode", "individual", "Individual Owner")}
+                ${renderCopyrightChoice("copyrightOwnerMode", "institutional", "Institutional Owner")}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">3. Individual Copyright Owner</div>
+
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("First Name", "copyright-owner-first-name", wizardData.copyrightOwnerFirstName, { placeholder: "Required for individual owner" })}
+            ${renderPatentEditorInput("Middle Name", "copyright-owner-middle-name", wizardData.copyrightOwnerMiddleName, { placeholder: "Put N/A if not applicable" })}
+            ${renderPatentEditorInput("Surname", "copyright-owner-surname", wizardData.copyrightOwnerSurname, { placeholder: "Required for individual owner" })}
+            ${renderPatentEditorInput("Suffix", "copyright-owner-suffix", wizardData.copyrightOwnerSuffix, { placeholder: "Optional" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("International Standard Name Identifier (ISNI)", "copyright-owner-isni", wizardData.copyrightOwnerIsni, { placeholder: "Optional" })}
+            ${renderPatentEditorInput("Pseudonym / ISNI Number", "copyright-owner-pseudonym", wizardData.copyrightOwnerPseudonym, { placeholder: "If using pseudonym" })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Name appearing in IPOPHL's Copyright Search</span>
+            <div class="patent-choice-grid">
+              ${renderCopyrightChoice("copyrightOwnerNameType", "original", "Original Name")}
+              ${renderCopyrightChoice("copyrightOwnerNameType", "anonymous", "Anonymous")}
+              ${renderCopyrightChoice("copyrightOwnerNameType", "pseudonym", "Pseudonym")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("Nationality", "copyright-owner-nationality", wizardData.copyrightOwnerNationality, { placeholder: "e.g. Filipino" })}
+            ${renderPatentEditorInput("Alien Certificate No.", "copyright-owner-alien-cert", wizardData.copyrightOwnerAlienCertNo, { placeholder: "If applicable" })}
+            ${renderPatentEditorInput("Date of Birth", "copyright-owner-birthdate", wizardData.copyrightOwnerBirthDate, { type: "date" })}
+            ${renderPatentEditorSelect("Civil Status", "copyright-owner-civil-status", wizardData.copyrightOwnerCivilStatus || "", [
+              { value: "", label: "Select status" },
+              { value: "single", label: "Single" },
+              { value: "married", label: "Married" },
+              { value: "widow", label: "Widow" },
+              { value: "separated", label: "Separated / Divorced" },
+            ])}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Sex</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightOwnerSex", "male", "Male")}
+                ${renderCopyrightChoice("copyrightOwnerSex", "female", "Female")}
+              </div>
+            </div>
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Owner is also the author / creator / performer</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightOwnerAlsoAuthor", "yes", "Yes")}
+                ${renderCopyrightChoice("copyrightOwnerAlsoAuthor", "no", "No")}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">4. Institutional Copyright Owner</div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Institution / Organization Name", "copyright-owner-institution-name", wizardData.copyrightOwnerInstitutionName, { placeholder: "For institutional owner use" })}
+            ${renderPatentEditorInput("Institution ISNI", "copyright-owner-institution-isni", wizardData.copyrightOwnerInstitutionIsni, { placeholder: "Optional" })}
+            ${renderPatentEditorInput("Business Registration", "copyright-owner-business-registration", wizardData.copyrightOwnerBusinessRegistration, { placeholder: "DTI / SEC / Other" })}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCopyrightAuthorWorkStep() {
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 2</span>
+      <h2>Author and Work Information</h2>
+      <p>Fill the contact, author, and work/creation details that appear across pages 1 and 2 of the BCRR form.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">5. Copyright Owner Contact Information</div>
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorInput("Address", "copyright-owner-address", wizardData.copyrightOwnerAddress, { placeholder: "Street, Village, Subdivision, Barangay", fullWidth: true })}
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("Municipality / City", "copyright-owner-city", wizardData.copyrightOwnerCity, { placeholder: "City / Municipality" })}
+            ${renderPatentEditorInput("Province / State", "copyright-owner-province", wizardData.copyrightOwnerProvince, { placeholder: "Province / State" })}
+            ${renderPatentEditorInput("Region", "copyright-owner-region", wizardData.copyrightOwnerRegion, { placeholder: "Region" })}
+            ${renderPatentEditorSelect("Country", "copyright-owner-country", wizardData.copyrightOwnerCountry || "Philippines", [
+              { value: "", label: "Select country" },
+              { value: "Philippines", label: "Philippines" },
+              { value: "United States", label: "United States" },
+              { value: "Japan", label: "Japan" },
+              { value: "Singapore", label: "Singapore" },
+              { value: "Australia", label: "Australia" },
+            ])}
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("ZIP Code", "copyright-owner-zip", wizardData.copyrightOwnerZip, { placeholder: "ZIP / Postal Code" })}
+            ${renderPatentEditorInput("Email Address", "copyright-owner-email", wizardData.copyrightOwnerEmail, { type: "email", placeholder: "owner@example.com" })}
+            ${renderPatentEditorInput("Contact Number", "copyright-owner-contact", wizardData.copyrightOwnerContact, { placeholder: "Mobile / Landline" })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">6. Author / Creator / Performer</div>
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("First Name", "copyright-author-first-name", wizardData.copyrightAuthorFirstName, { placeholder: "Required" })}
+            ${renderPatentEditorInput("Middle Name", "copyright-author-middle-name", wizardData.copyrightAuthorMiddleName, { placeholder: "Put N/A if not applicable" })}
+            ${renderPatentEditorInput("Surname", "copyright-author-surname", wizardData.copyrightAuthorSurname, { placeholder: "Required" })}
+            ${renderPatentEditorInput("Suffix", "copyright-author-suffix", wizardData.copyrightAuthorSuffix, { placeholder: "Optional" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("International Standard Name Identifier (ISNI)", "copyright-author-isni", wizardData.copyrightAuthorIsni, { placeholder: "Optional" })}
+            ${renderPatentEditorInput("Pseudonym / ISNI Number", "copyright-author-pseudonym", wizardData.copyrightAuthorPseudonym, { placeholder: "If using pseudonym" })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Name appearing in IPOPHL's Copyright Search</span>
+            <div class="patent-choice-grid">
+              ${renderCopyrightChoice("copyrightAuthorNameType", "original", "Original Name")}
+              ${renderCopyrightChoice("copyrightAuthorNameType", "anonymous", "Anonymous")}
+              ${renderCopyrightChoice("copyrightAuthorNameType", "pseudonym", "Pseudonym")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("Nationality", "copyright-author-nationality", wizardData.copyrightAuthorNationality, { placeholder: "e.g. Filipino" })}
+            ${renderPatentEditorInput("Alien Certificate No.", "copyright-author-alien-cert", wizardData.copyrightAuthorAlienCertNo, { placeholder: "If applicable" })}
+            ${renderPatentEditorInput("Date of Birth", "copyright-author-birthdate", wizardData.copyrightAuthorBirthDate, { type: "date" })}
+            ${renderPatentEditorSelect("Civil Status", "copyright-author-civil-status", wizardData.copyrightAuthorCivilStatus || "", [
+              { value: "", label: "Select status" },
+              { value: "single", label: "Single" },
+              { value: "married", label: "Married" },
+              { value: "widow", label: "Widow" },
+              { value: "separated", label: "Separated / Divorced" },
+            ])}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Sex</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightAuthorSex", "male", "Male")}
+                ${renderCopyrightChoice("copyrightAuthorSex", "female", "Female")}
+              </div>
+            </div>
+            ${renderPatentEditorInput("Province / State", "copyright-author-province", wizardData.copyrightAuthorProvince, { placeholder: "Province / State" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorInput("Address", "copyright-author-address", wizardData.copyrightAuthorAddress, { placeholder: "Street, Village, Subdivision, Barangay", fullWidth: true })}
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("Municipality / City", "copyright-author-city", wizardData.copyrightAuthorCity, { placeholder: "City / Municipality" })}
+            ${renderPatentEditorInput("Region", "copyright-author-region", wizardData.copyrightAuthorRegion, { placeholder: "Region" })}
+            ${renderPatentEditorSelect("Country", "copyright-author-country", wizardData.copyrightAuthorCountry || "Philippines", [
+              { value: "", label: "Select country" },
+              { value: "Philippines", label: "Philippines" },
+              { value: "United States", label: "United States" },
+              { value: "Japan", label: "Japan" },
+              { value: "Singapore", label: "Singapore" },
+              { value: "Australia", label: "Australia" },
+            ])}
+            ${renderPatentEditorInput("ZIP Code", "copyright-author-zip", wizardData.copyrightAuthorZip, { placeholder: "ZIP / Postal Code" })}
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Email Address", "copyright-author-email", wizardData.copyrightAuthorEmail, { type: "email", placeholder: "author@example.com" })}
+            ${renderPatentEditorInput("Contact Number", "copyright-author-contact", wizardData.copyrightAuthorContact, { placeholder: "Mobile / Landline" })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">7. Work / Creation / Performance / Broadcast</div>
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Title of the Work", "copyright-work-title", wizardData.copyrightWorkTitle || wizardData.title, { placeholder: "Title of work / creation / broadcast / performance", fullWidth: true, required: true })}
+            ${renderPatentEditorInput("Date of Creation / Performance", "copyright-work-date", wizardData.copyrightWorkDate, { type: "date", required: true })}
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("ISBN / ISSN / ISRC / ISWC / ISAN", "copyright-work-reference", wizardData.copyrightWorkReference, { placeholder: "If applicable" })}
+            ${renderPatentEditorInput("Place of Creation / Performance", "copyright-work-place", wizardData.copyrightWorkPlace, { placeholder: "City & Country" })}
+            ${renderPatentEditorSelect("Classification of the Work", "copyright-work-classification", wizardData.copyrightWorkClassification || "", [
+              { value: "", label: "Select class" },
+              { value: "A", label: "A - Books and articles" },
+              { value: "F", label: "F - Musical compositions" },
+              { value: "G", label: "G - Visual artworks" },
+              { value: "K", label: "K - Photographic works" },
+              { value: "L", label: "L - Audiovisual works" },
+              { value: "N", label: "N - Computer programs" },
+              { value: "P", label: "P - Sound recordings" },
+              { value: "Q", label: "Q - Broadcast" },
+              { value: "R", label: "R - Audiovisual performance" },
+            ], { required: true })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Disclaimers</span>
+            <div class="patent-choice-grid">
+              ${renderCopyrightChoice("copyrightDisclaimers", "none", "None", { multiple: true })}
+              ${renderCopyrightChoice("copyrightDisclaimers", "text", "Text", { multiple: true })}
+              ${renderCopyrightChoice("copyrightDisclaimers", "photos", "Photographs", { multiple: true })}
+              ${renderCopyrightChoice("copyrightDisclaimers", "script", "Script", { multiple: true })}
+              ${renderCopyrightChoice("copyrightDisclaimers", "choreography", "Choreographic work", { multiple: true })}
+              ${renderCopyrightChoice("copyrightDisclaimers", "public-domain", "Previously published / public domain work", { multiple: true })}
+              ${renderCopyrightChoice("copyrightDisclaimers", "source-code", "Source code", { multiple: true })}
+              ${renderCopyrightChoice("copyrightDisclaimers", "lyrics", "Lyrics", { multiple: true })}
+              ${renderCopyrightChoice("copyrightDisclaimers", "drawings", "Drawings", { multiple: true })}
+            </div>
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Authorship Claim</span>
+            <div class="patent-choice-grid">
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "text", "Text", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "sound-recording", "Sound recording", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "choreography", "Choreographic work", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "musical", "Musical composition", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "script", "Script", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "source-code", "Source code", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "lyrics", "Lyrics", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "audiovisual", "Audiovisual work", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "architectural", "Architectural work", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "photos", "Photographs", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "drawings", "Drawings", { multiple: true })}
+              ${renderCopyrightChoice("copyrightAuthorshipClaims", "artwork", "Artwork (2D / 3D)", { multiple: true })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCopyrightDeclarationsUploadsStep() {
+  const uploadedCount = getUploadedRequiredCount("copyright");
+  const requiredCount = getRequiredDocumentCount("copyright");
+
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 3</span>
+      <h2>Declarations, Documents, and Signature</h2>
+      <p>Complete the declaration block, upload the required files, and prepare the page 2 signature section.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">8. Disclosure Questions</div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Is the author / creator deceased?</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightAuthorDeceased", "no", "No")}
+                ${renderCopyrightChoice("copyrightAuthorDeceased", "yes", "Yes")}
+              </div>
+            </div>
+            ${renderPatentEditorInput("Date of Death", "copyright-author-death-date", wizardData.copyrightAuthorDeathDate, { type: "date" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">With co-author / co-creator?</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightHasCoAuthor", "no", "No")}
+                ${renderCopyrightChoice("copyrightHasCoAuthor", "yes", "Yes")}
+              </div>
+            </div>
+            ${renderPatentEditorInput("Co-author note", "copyright-coauthor-note", wizardData.copyrightCoAuthorNote, { placeholder: "If yes, note the co-author details / use supplemental form" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Is the work published?</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightPublished", "no", "No")}
+                ${renderCopyrightChoice("copyrightPublished", "yes", "Yes")}
+              </div>
+            </div>
+            ${renderPatentEditorInput("Name of Publisher", "copyright-publisher-name", wizardData.copyrightPublisherName, { placeholder: "If published" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Publisher ISNI No.", "copyright-publisher-isni", wizardData.copyrightPublisherIsni, { placeholder: "Optional" })}
+            ${renderPatentEditorInput("Date of First Publication", "copyright-publication-date", wizardData.copyrightPublicationDate, { type: "date" })}
+            ${renderPatentEditorInput("Country of First Publication", "copyright-publication-country", wizardData.copyrightPublicationCountry, { placeholder: "Country" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Is the work derivative?</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightDerivativeWork", "no", "No")}
+                ${renderCopyrightChoice("copyrightDerivativeWork", "yes", "Yes")}
+              </div>
+            </div>
+            ${renderPatentEditorInput("Name of Original Work", "copyright-original-work-name", wizardData.copyrightOriginalWorkName, { placeholder: "If derivative" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Type of Derivative Work", "copyright-derivative-type", wizardData.copyrightDerivativeType, { placeholder: "Adaptation, arrangement, abridgment, etc." })}
+            ${renderPatentEditorInput("Programming Language", "copyright-programming-language", wizardData.copyrightProgrammingLanguage, { placeholder: "For class N applications" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Indigenous Knowledge / Traditional Practice Source</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightIndigenousSource", "no", "No")}
+                ${renderCopyrightChoice("copyrightIndigenousSource", "yes", "Yes")}
+              </div>
+            </div>
+            ${renderPatentEditorInput("Community / Source Details", "copyright-indigenous-details", wizardData.copyrightIndigenousDetails, { placeholder: "If yes, indicate the source / community" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Was generative AI used?</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightAiAssisted", "no", "No")}
+                ${renderCopyrightChoice("copyrightAiAssisted", "yes", "Yes")}
+              </div>
+            </div>
+            ${renderPatentEditorInput("AI system / extent of use", "copyright-ai-details", wizardData.copyrightAiDetails, { placeholder: "Indicate AI program and describe extent of AI use" })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">9. Certificate / Agreement Details</div>
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Copyright Certificate Number", "copyright-certificate-number", wizardData.copyrightCertificateNumber, { placeholder: "If applicable" })}
+            ${renderPatentEditorInput("Certificate Issuance Date", "copyright-certificate-date", wizardData.copyrightCertificateDate, { type: "date" })}
+            ${renderPatentEditorInput("Issued by", "copyright-certificate-issued-by", wizardData.copyrightCertificateIssuedBy, { placeholder: "IPOPHL / NLP / Others" })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Documents Submitted</span>
+            <div class="patent-choice-grid">
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "copy-of-work", "Copy of the Work", { multiple: true })}
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "sec-dti", "SEC / DTI Registration Certificate", { multiple: true })}
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "appointment-letter", "Appointment / Designation Letter", { multiple: true })}
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "board-resolution", "Board Resolution / Secretary's Certificate", { multiple: true })}
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "id-card", "ID Card", { multiple: true })}
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "spa", "Special Power of Attorney", { multiple: true })}
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "contract", "Contract / Agreement", { multiple: true })}
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "deed-assignment", "Deed of Assignment / License / Mortgage", { multiple: true })}
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "copyright-certificate", "Previous Copyright Certificate", { multiple: true })}
+              ${renderCopyrightChoice("copyrightSubmittedDocs", "others", "Others", { multiple: true })}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Affidavit / Terms</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightTermsAgreement", "agree", "Yes, I / We Agree")}
+                ${renderCopyrightChoice("copyrightTermsAgreement", "disagree", "No, I / We Disagree")}
+              </div>
+            </div>
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Privacy Statement</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderCopyrightChoice("copyrightPrivacyAgreement", "agree", "We Agree")}
+                ${renderCopyrightChoice("copyrightPrivacyAgreement", "disagree", "We Disagree")}
+              </div>
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Applicant's Signature Over Printed Name", "copyright-signature-name", wizardData.copyrightSignatureName || wizardData.name, { placeholder: "Printed name for signature block", required: true })}
+            ${renderPatentEditorInput("Signature Date", "copyright-signature-date", wizardData.copyrightSignatureDate || new Date().toISOString().split("T")[0], { type: "date", required: true })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">10. Required Uploads</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px; margin-bottom:20px;">
+            <div style="padding:16px; background:var(--gray-50); border:1px solid var(--gray-100); border-radius:14px;">
+              <div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.08em; color:var(--gray-400); margin-bottom:8px;">Required Uploads</div>
+              <div style="font-size:1.7rem; font-weight:800; color:var(--navy);">${uploadedCount}/${requiredCount}</div>
+              <div style="font-size:0.8rem; color:var(--gray-500); margin-top:6px;">Copyright requirement files uploaded</div>
+            </div>
+            <div style="padding:16px; background:var(--gray-50); border:1px solid var(--gray-100); border-radius:14px;">
+              <div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.08em; color:var(--gray-400); margin-bottom:8px;">Payment Status</div>
+              <div style="font-size:1rem; font-weight:800; color:var(--navy);">${wizardData.paymentRequested ? "Payment Requested" : "Not Requested"}</div>
+              <div style="font-size:0.8rem; color:var(--gray-500); margin-top:6px;">Shown only after evaluator review</div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:20px;">
+            ${renderRequirementChecklistPanel("copyright")}
+          </div>
+
+          <div style="margin-bottom:20px;">
+            ${renderDynamicRequirementUploaders("copyright")}
+          </div>
+
+          <div id="uploadStatus" style="margin-top:20px;">
+            ${renderUploadedFiles()}
+          </div>
+
+          <div style="margin-top:20px;">
+            ${renderConditionalPaymentUploadPanel(wizardData, {
+              inputId: "copyright-deposit-input",
+              onChange: "handleDepositUpload(this)",
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCopyrightPreviewStep() {
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 4</span>
+      <h2>Final BCRR Preview</h2>
+      <p>This is the three-page BCRR-style output based on your sample. Go back to any section if you want to revise the final form before submitting.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      ${renderCopyrightFormSheetBundle()}
+    </div>
+
+    <div class="patent-gform-card">
+      <h3>Submission Summary</h3>
+      ${renderCopyrightSubmissionList()}
+    </div>
+  `;
+}
+
+function renderCopyrightSubmissionList() {
+  const summary = [
+    `Work title: ${wizardData.copyrightWorkTitle || wizardData.title || "Untitled work"}`,
+    `Owner mode: ${wizardData.copyrightOwnerMode || "individual"}`,
+    `Classification: ${wizardData.copyrightWorkClassification || "Not yet selected"}`,
+    `Submission type: ${wizardData.copyrightSubmissionType || "electronic"}`,
+    `Required uploads: ${getUploadedRequiredCount("copyright", wizardData)}/${getRequiredDocumentCount("copyright")}`,
+  ];
+
+  return `
+    <ul class="patent-preview-list">
+      ${summary.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+    </ul>
+  `;
+}
+
+function renderCopyrightOfficialField(
+  label,
+  value,
+  { span = 1, raw = false, valueClass = "" } = {},
+) {
+  return `
+    <div class="copyright-cell ${span > 1 ? `copyright-cell--span-${span}` : ""}">
+      <div class="copyright-cell__label">${escapeHtml(label)}</div>
+      <div class="copyright-cell__value ${valueClass}">${raw ? value : escapeHtml(value || " ")}</div>
+    </div>
+  `;
+}
+
+function renderCopyrightOfficialRow(content, modifier = "") {
+  return `<div class="copyright-grid ${modifier}">${content}</div>`;
+}
+
+function renderCopyrightOfficialMarks(
+  value,
+  options,
+  { multiple = false, round = false } = {},
+) {
+  const selected = multiple ? getWizardArray(value) : wizardData[value];
+  return `
+    <div class="patent-official-choice-row">
+      ${options
+        .map(([optionValue, label]) =>
+          renderPatentOfficialMark(
+            label,
+            multiple
+              ? Array.isArray(selected) && selected.includes(optionValue)
+              : selected === optionValue,
+            { round },
+          ),
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+function renderCopyrightSectionBar(title, note = "") {
+  return `
+    <div class="copyright-section-bar">
+      <span>${escapeHtml(title)}</span>
+      ${note ? `<span class="copyright-section-bar__note">${escapeHtml(note)}</span>` : ""}
+    </div>
+  `;
+}
+
+function renderCopyrightOwnerPrintedName() {
+  return (
+    wizardData.copyrightSignatureName ||
+    [
+      wizardData.copyrightOwnerFirstName,
+      wizardData.copyrightOwnerMiddleName,
+      wizardData.copyrightOwnerSurname,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim() ||
+    wizardData.name ||
+    " "
+  );
+}
+
+function renderCopyrightFormSheetBundle() {
+  return `
+    <div class="copyright-paper-stack">
+      ${renderCopyrightFormSheetPage1()}
+      ${renderCopyrightFormSheetPage2()}
+      ${renderCopyrightReferencePage3()}
+    </div>
+  `;
+}
+
+function renderCopyrightPaperHeader(pageNumber) {
+  const submissionType = wizardData.copyrightSubmissionType || "electronic";
+  const submissionTypeMarkup = `
+    <div class="copyright-submission-box">
+      <div class="copyright-submission-box__title">Submission Type:</div>
+      <div>${renderPatentOfficialMark("Electronic filing", submissionType === "electronic")}</div>
+      <div>${renderPatentOfficialMark("Through IPSO (Region)", submissionType === "ipso")} <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightSubmissionRegion || "")}</span></div>
+      <div>${renderPatentOfficialMark("Through ITSO", submissionType === "itso")} <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightSubmissionItso || "")}</span></div>
+    </div>
+  `;
+
+  return `
+    <div class="copyright-paper__header">
+      <div class="copyright-paper__brand">
+        <img src="images/ipophl_logo.png" alt="IPOPHL logo" class="copyright-paper__logo" />
+        <div>
+          <div class="copyright-paper__meta">Republic of the Philippines</div>
+          <div class="copyright-paper__agency">Intellectual Property Office of the Philippines</div>
+          <div class="copyright-paper__bureau">Bureau of Copyright and Related Rights</div>
+        </div>
+      </div>
+      <div class="copyright-paper__office">
+        <div class="copyright-paper__office-copy">Intellectual Property Center<br>#28 Upper McKinley Rd., Fort Bonifacio, Taguig City 1634 PH<br>+63 (2) 7238-6300 | copyright_registration@ipophil.gov.ph</div>
+        <div class="copyright-paper__tag">BCRR FORM 2025-1</div>
+        ${pageNumber === 1 ? submissionTypeMarkup : ""}
+      </div>
+    </div>
+  `;
+}
+
+function renderCopyrightPaperFooter(pageNumber) {
+  return `
+    <div class="copyright-paper__footer">
+      <span>Page ${pageNumber} of 3</span>
+    </div>
+  `;
+}
+
+function renderCopyrightFormSheetPage1() {
+  return `
+    <div class="copyright-paper-wrap">
+      <div class="copyright-paper">
+        ${renderCopyrightPaperHeader(1)}
+        <div class="copyright-paper__title">Copyright Registry Enrollment Form</div>
+
+        ${renderCopyrightSectionBar("INSTRUCTIONS:")}
+        <div class="copyright-note-block">
+          <div>1. Fill out the form completely and legibly. Do not leave any field blank. Definition of terms, requirements, and fees are indicated at the back of this form for reference.</div>
+          <div>2. Use N/A for fields that are not applicable. For fields with boxes, use a checkmark (/) to choose the applicable box.</div>
+          <div>3. To check whether an author, institution, or other copyright holder already has an ISNI number, search using IPOPHL's copyright database.</div>
+        </div>
+
+        <div class="copyright-two-col">
+          <div class="copyright-panel">
+            <div class="copyright-panel__title">TYPE OF APPLICATION</div>
+            <div class="copyright-option-list">
+              ${renderPatentOfficialMark("Single Filing", (wizardData.copyrightApplicationScale || "single") === "single")}
+              ${renderPatentOfficialMark("Bulk Filing", wizardData.copyrightApplicationScale === "bulk")}
+            </div>
+            <div class="copyright-panel__title">TYPE OF APPLICATION</div>
+            <div class="copyright-option-list">
+              ${renderPatentOfficialMark("Local Filing", (wizardData.copyrightApplicationScope || "local") === "local")}
+              ${renderPatentOfficialMark("International Filing", wizardData.copyrightApplicationScope === "international")}
+            </div>
+            <div class="copyright-panel__title">HARD COPY OF COPYRIGHT CERTIFICATE REQUESTED?</div>
+            <div class="copyright-option-list">
+              ${renderPatentOfficialMark("No", (wizardData.copyrightHardCopyRequested || "no") === "no")}
+              ${renderPatentOfficialMark("Yes", wizardData.copyrightHardCopyRequested === "yes")}
+              <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightHardCopyQty || "")}</span>
+            </div>
+          </div>
+          <div class="copyright-panel">
+            <div class="copyright-panel__title">TYPE OF APPLICANT</div>
+            <div class="copyright-option-grid">
+              ${renderCopyrightOfficialMarks("copyrightApplicantTypes", [
+                ["author", "Author / Creator / Rights Holder"],
+                ["licensee", "Licensee"],
+                ["employer", "Employer"],
+                ["heirs", "Heirs"],
+                ["owner", "Copyright Owner / Assignee"],
+                ["mortgagee", "Mortgagee"],
+                ["agent", "Agent / Representative"],
+              ], { multiple: true })}
+            </div>
+            <div class="copyright-panel__title">ASSET SIZE OF COPYRIGHT OWNER</div>
+            <div class="copyright-option-list">
+              ${renderPatentOfficialMark("Small", (wizardData.copyrightAssetSize || "small") === "small")}
+              ${renderPatentOfficialMark("Big", wizardData.copyrightAssetSize === "big")}
+            </div>
+          </div>
+        </div>
+
+        ${renderCopyrightSectionBar("COPYRIGHT OWNER INFORMATION", "Fill out either individual or institutional copyright owner.")}
+        <div class="copyright-subhead">FOR INDIVIDUAL COPYRIGHT OWNER USE ONLY</div>
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("First Name", wizardData.copyrightOwnerFirstName) +
+          renderCopyrightOfficialField("Middle Name", wizardData.copyrightOwnerMiddleName) +
+          renderCopyrightOfficialField("Surname", wizardData.copyrightOwnerSurname) +
+          renderCopyrightOfficialField("Suffix", wizardData.copyrightOwnerSuffix),
+          "copyright-grid--4",
+        )}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("International Standard Name Identifier (ISNI)", wizardData.copyrightOwnerIsni) +
+          renderCopyrightOfficialField("Name appearing in IPOPHL's Copyright Search", renderCopyrightOfficialMarks("copyrightOwnerNameType", [
+            ["original", "Original Name"],
+            ["anonymous", "Anonymous"],
+            ["pseudonym", "Pseudonym"],
+          ]), { raw: true, span: 2, valueClass: "copyright-cell__value--choices" }) +
+          renderCopyrightOfficialField("Pseudonym's ISNI Number", wizardData.copyrightOwnerPseudonym),
+          "copyright-grid--4",
+        )}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Nationality", wizardData.copyrightOwnerNationality) +
+          renderCopyrightOfficialField("Alien Certificate of Reg. No.", wizardData.copyrightOwnerAlienCertNo) +
+          renderCopyrightOfficialField("Date of Birth (YYYY/MM/DD)", wizardData.copyrightOwnerBirthDate) +
+          renderCopyrightOfficialField("Sex", renderCopyrightOfficialMarks("copyrightOwnerSex", [["male", "Male"], ["female", "Female"]], { round: true }), { raw: true, valueClass: "copyright-cell__value--choices" }) +
+          renderCopyrightOfficialField("Civil Status", renderCopyrightOfficialMarks("copyrightOwnerCivilStatus", [["single", "Single"], ["married", "Married"], ["widow", "Widow"], ["separated", "Separated/Divorced"]]), { raw: true, valueClass: "copyright-cell__value--choices" }),
+          "copyright-grid--5",
+        )}
+        <div class="copyright-inline-row">
+          Is the copyright owner also the author/creator/performer?
+          ${renderPatentOfficialMark("Yes", (wizardData.copyrightOwnerAlsoAuthor || "yes") === "yes")}
+          ${renderPatentOfficialMark("No", wizardData.copyrightOwnerAlsoAuthor === "no")}
+        </div>
+
+        <div class="copyright-subhead">FOR INSTITUTIONAL COPYRIGHT OWNER USE ONLY</div>
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Name of School / Company / Organization / Broadcaster", wizardData.copyrightOwnerInstitutionName, { span: 2 }) +
+          renderCopyrightOfficialField("International Standard Name Identifier Number (ISNI)", wizardData.copyrightOwnerInstitutionIsni) +
+          renderCopyrightOfficialField("Business Registration", wizardData.copyrightOwnerBusinessRegistration),
+          "copyright-grid--4",
+        )}
+
+        <div class="copyright-subhead">COPYRIGHT OWNER'S CONTACT INFORMATION</div>
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Address (Street, Village, Subdivision, Barangay)", wizardData.copyrightOwnerAddress, { span: 2 }) +
+          renderCopyrightOfficialField("Municipality / City", wizardData.copyrightOwnerCity) +
+          renderCopyrightOfficialField("Province / State", wizardData.copyrightOwnerProvince),
+          "copyright-grid--4",
+        )}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Region", wizardData.copyrightOwnerRegion) +
+          renderCopyrightOfficialField("Country", wizardData.copyrightOwnerCountry) +
+          renderCopyrightOfficialField("ZIP Code", wizardData.copyrightOwnerZip) +
+          renderCopyrightOfficialField("Email Address", wizardData.copyrightOwnerEmail) +
+          renderCopyrightOfficialField("Contact Number", wizardData.copyrightOwnerContact),
+          "copyright-grid--5",
+        )}
+
+        ${renderCopyrightSectionBar("AUTHOR/CREATOR/PERFORMER INFORMATION")}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("First Name", wizardData.copyrightAuthorFirstName) +
+          renderCopyrightOfficialField("Middle Name", wizardData.copyrightAuthorMiddleName) +
+          renderCopyrightOfficialField("Surname", wizardData.copyrightAuthorSurname) +
+          renderCopyrightOfficialField("Suffix", wizardData.copyrightAuthorSuffix),
+          "copyright-grid--4",
+        )}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("International Standard Name Identifier (ISNI)", wizardData.copyrightAuthorIsni) +
+          renderCopyrightOfficialField("Name appearing in IPOPHL's Copyright Search", renderCopyrightOfficialMarks("copyrightAuthorNameType", [
+            ["original", "Original Name"],
+            ["anonymous", "Anonymous"],
+            ["pseudonym", "Pseudonym"],
+          ]), { raw: true, span: 2, valueClass: "copyright-cell__value--choices" }) +
+          renderCopyrightOfficialField("Pseudonym's ISNI Number", wizardData.copyrightAuthorPseudonym),
+          "copyright-grid--4",
+        )}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Nationality", wizardData.copyrightAuthorNationality) +
+          renderCopyrightOfficialField("Alien Certificate of Reg. No.", wizardData.copyrightAuthorAlienCertNo) +
+          renderCopyrightOfficialField("Date of Birth (YYYY/MM/DD)", wizardData.copyrightAuthorBirthDate) +
+          renderCopyrightOfficialField("Sex", renderCopyrightOfficialMarks("copyrightAuthorSex", [["male", "Male"], ["female", "Female"]], { round: true }), { raw: true, valueClass: "copyright-cell__value--choices" }) +
+          renderCopyrightOfficialField("Civil Status", renderCopyrightOfficialMarks("copyrightAuthorCivilStatus", [["single", "Single"], ["married", "Married"], ["widow", "Widow"], ["separated", "Separated/Divorced"]]), { raw: true, valueClass: "copyright-cell__value--choices" }),
+          "copyright-grid--5",
+        )}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Address (Street, Village, Subdivision, Barangay)", wizardData.copyrightAuthorAddress, { span: 2 }) +
+          renderCopyrightOfficialField("Municipality / City", wizardData.copyrightAuthorCity) +
+          renderCopyrightOfficialField("Province / State", wizardData.copyrightAuthorProvince),
+          "copyright-grid--4",
+        )}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Region", wizardData.copyrightAuthorRegion) +
+          renderCopyrightOfficialField("Country", wizardData.copyrightAuthorCountry) +
+          renderCopyrightOfficialField("ZIP Code", wizardData.copyrightAuthorZip) +
+          renderCopyrightOfficialField("Email Address", wizardData.copyrightAuthorEmail) +
+          renderCopyrightOfficialField("Contact Number", wizardData.copyrightAuthorContact),
+          "copyright-grid--5",
+        )}
+
+        ${renderCopyrightPaperFooter(1)}
+      </div>
+    </div>
+  `;
+}
+
+function renderCopyrightFormSheetPage2() {
+  const uploadedDocs = new Set([
+    ...getWizardArray("copyrightSubmittedDocs"),
+    ...(wizardData.requirementUploads?.["complete-copy-of-the-work"] ? ["copy-of-work"] : []),
+    ...(wizardData.requirementUploads?.["valid-philippine-id"] ? ["id-card"] : []),
+  ]);
+
+  return `
+    <div class="copyright-paper-wrap">
+      <div class="copyright-paper">
+        <div class="copyright-paper__header copyright-paper__header--compact">
+          <div class="copyright-paper__title copyright-paper__title--small">Copyright Registry Enrollment Form</div>
+          <div class="copyright-paper__tag">BCRR FORM 2025-1</div>
+        </div>
+
+        ${renderCopyrightSectionBar("WORK/CREATION/PERFORMANCE/BROADCAST INFORMATION")}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Title of the Work/Creation/Broadcast/Performance", wizardData.copyrightWorkTitle || wizardData.title, { span: 2 }) +
+          renderCopyrightOfficialField("Date of Creation/Broadcast/Performance", wizardData.copyrightWorkDate) +
+          renderCopyrightOfficialField("Classification of the Work", wizardData.copyrightWorkClassification),
+          "copyright-grid--4",
+        )}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Disclaimers", renderCopyrightOfficialMarks("copyrightDisclaimers", [
+            ["none", "None"],
+            ["text", "Text"],
+            ["photos", "Photographs"],
+            ["script", "Script"],
+            ["choreography", "Choreographic work"],
+            ["public-domain", "Previously published/public domain work"],
+            ["source-code", "Source code"],
+            ["lyrics", "Lyrics"],
+            ["drawings", "Drawings"],
+          ], { multiple: true }), { raw: true, span: 2, valueClass: "copyright-cell__value--choices" }) +
+          renderCopyrightOfficialField("Place of Creation/Broadcast/Performance", wizardData.copyrightWorkPlace) +
+          renderCopyrightOfficialField("Reference No. (ISBN/ISSN/ISRC/ISWC/ISAN)", wizardData.copyrightWorkReference),
+          "copyright-grid--4",
+        )}
+        ${renderCopyrightOfficialRow(
+          renderCopyrightOfficialField("Authorship Claim", renderCopyrightOfficialMarks("copyrightAuthorshipClaims", [
+            ["text", "Text"],
+            ["sound-recording", "Sound recording"],
+            ["choreography", "Choreographic work"],
+            ["musical", "Musical composition"],
+            ["script", "Script"],
+            ["source-code", "Source code"],
+            ["lyrics", "Lyrics"],
+            ["audiovisual", "Audiovisual work"],
+            ["architectural", "Architectural work"],
+            ["photos", "Photographs"],
+            ["drawings", "Drawings"],
+            ["artwork", "Artwork (2D / 3D)"],
+          ], { multiple: true }), { raw: true, span: 4, valueClass: "copyright-cell__value--choices" }),
+          "copyright-grid--4",
+        )}
+
+        <div class="copyright-question-strip">For the following questions, kindly put a checkmark (/) in the applicable box. If you answered YES, kindly indicate the needed information in the space provided.</div>
+
+        <div class="copyright-inline-grid">
+          <div class="copyright-inline-grid__row">Is the author/creator/performer deceased? ${renderPatentOfficialMark("No", (wizardData.copyrightAuthorDeceased || "no") === "no")} ${renderPatentOfficialMark("Yes", wizardData.copyrightAuthorDeceased === "yes")} Date of Death: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightAuthorDeathDate || "")}</span></div>
+          <div class="copyright-inline-grid__row">With co-author(s)? ${renderPatentOfficialMark("No", (wizardData.copyrightHasCoAuthor || "no") === "no")} ${renderPatentOfficialMark("Yes", wizardData.copyrightHasCoAuthor === "yes")} <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightCoAuthorNote || "")}</span></div>
+          <div class="copyright-inline-grid__row">Is the work published? ${renderPatentOfficialMark("No", (wizardData.copyrightPublished || "no") === "no")} ${renderPatentOfficialMark("Yes", wizardData.copyrightPublished === "yes")} Name of Publisher: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightPublisherName || "")}</span></div>
+          <div class="copyright-inline-grid__row">ISNI No.: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightPublisherIsni || "")}</span> Date of First Publication: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightPublicationDate || "")}</span> Country of First Publication: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightPublicationCountry || "")}</span></div>
+          <div class="copyright-inline-grid__row">Is the work derivative work? ${renderPatentOfficialMark("No", (wizardData.copyrightDerivativeWork || "no") === "no")} ${renderPatentOfficialMark("Yes", wizardData.copyrightDerivativeWork === "yes")} Name of the original work: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightOriginalWorkName || "")}</span></div>
+          <div class="copyright-inline-grid__row">Type of Derivative Work: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightDerivativeType || "")}</span></div>
+          <div class="copyright-inline-grid__row">Is the work derived from an indigenous knowledge, system, and practice (IKSP)? ${renderPatentOfficialMark("No", (wizardData.copyrightIndigenousSource || "no") === "no")} ${renderPatentOfficialMark("Yes", wizardData.copyrightIndigenousSource === "yes")} <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightIndigenousDetails || "")}</span></div>
+          <div class="copyright-inline-grid__row">Was generative artificial intelligence (AI) used in making the work? ${renderPatentOfficialMark("No", (wizardData.copyrightAiAssisted || "no") === "no")} ${renderPatentOfficialMark("Yes", wizardData.copyrightAiAssisted === "yes")} <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightAiDetails || "")}</span></div>
+          <div class="copyright-inline-grid__row">For Class N applications, programming language(s) used: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightProgrammingLanguage || "")}</span></div>
+          <div class="copyright-inline-grid__row">Copyright Certificate Number: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightCertificateNumber || "")}</span> Certificate Issuance Date: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightCertificateDate || "")}</span> Issued by: <span class="copyright-inline-fill">${escapeHtml(wizardData.copyrightCertificateIssuedBy || "")}</span></div>
+        </div>
+
+        <div class="copyright-declaration-list">
+          <div>1. I declare that I am duly authorized to file this copyright registration/recordation application for and in behalf of all the copyright owner/s.</div>
+          <div>2. I/We agreed to consult and obtain the public's or my/our contact details, to be contacted, and to receive technical advice from IPOPHL staff to discuss rights and permissions for the licensing/commercialization of my/our registered work.</div>
+          <div>3. I/We authorize publishing, and I/we are giving my/our consent to the enrollment, posting of images/previews of the registered work in IPOPHL's website, IP Depot, or its authorized partner's platform for the licensing or commercialization of our work.</div>
+          <div>4. I/We understand that I/We have the option to terminate said authority conferred upon IPOPHL upon written notice to the latter within 60 days upon posting of my/our work in the IP Depot.</div>
+          <div>5. I/We agree to hold IPOPHL and its authorized partner/s harmless from any infringement and/or cancellation, or from any liability arising from the posting of the registered work in the IP Depot, IPOPHL or authorized partner's website or platform.</div>
+          <div class="copyright-declaration-choice">${renderPatentOfficialMark("Yes, I/We Agree", (wizardData.copyrightTermsAgreement || "agree") === "agree")} ${renderPatentOfficialMark("No, I/We Disagree", wizardData.copyrightTermsAgreement === "disagree")}</div>
+        </div>
+
+        ${renderCopyrightSectionBar("DOCUMENTS SUBMITTED:")}
+        <div class="copyright-doc-grid">
+          ${[
+            ["copy-of-work", "Copy of the Work"],
+            ["sec-dti", "SEC or DTI Registration Certificate"],
+            ["appointment-letter", "Appointment / Designation / Authorization Letter"],
+            ["board-resolution", "Board Resolution / Secretary's Certificate"],
+            ["id-card", "ID Card"],
+            ["spa", "Special Power of Attorney (SPA)"],
+            ["contract", "Contract / Agreement"],
+            ["deed-assignment", "Deed of Assignment / License / Mortgage Agreement"],
+            ["copyright-certificate", "Copyright Certificate"],
+            ["others", "Others"],
+          ]
+            .map(([value, label]) => `<div>${renderPatentOfficialMark(label, uploadedDocs.has(value))}</div>`)
+            .join("")}
+        </div>
+
+        ${renderCopyrightSectionBar("IPOPHL DATA PRIVACY STATEMENT AS PER R.A. 10173 (DATA PRIVACY ACT OF 2012) AND SIGNATURE")}
+        <div class="copyright-privacy-grid">
+          <div class="copyright-privacy-panel">
+            <p>By ticking "WE AGREE" and affixing my signature on this form, I/We understand that I/We are giving consent for the collection, storage, sharing, publishing and other necessary processing of the personal information contained in this application, lawfully to the Intellectual Property Office of the Philippines (IPOPHL) and its partners, in the exercise of its mandate as the lead government agency for the protection of IP rights and in compliance with the provisions of RA 10173, also known as the Data Privacy Act of 2012.</p>
+            <div class="copyright-declaration-choice">${renderPatentOfficialMark("WE AGREE", (wizardData.copyrightPrivacyAgreement || "agree") === "agree")} ${renderPatentOfficialMark("WE DISAGREE", wizardData.copyrightPrivacyAgreement === "disagree")}</div>
+          </div>
+          <div class="copyright-privacy-panel copyright-privacy-panel--signature">
+            <p>I/We declare that all the information provided above and in all the requirements submitted are true and correct to the best of my/our knowledge.</p>
+            <div class="copyright-signature-line"></div>
+            <div class="copyright-signature-caption">APPLICANT'S SIGNATURE OVER PRINTED NAME AND DATE</div>
+            <div class="copyright-signature-name">${escapeHtml(renderCopyrightOwnerPrintedName())}</div>
+            <div class="copyright-signature-name">${escapeHtml(wizardData.copyrightSignatureDate || "")}</div>
+          </div>
+        </div>
+
+        ${renderCopyrightPaperFooter(2)}
+      </div>
+    </div>
+  `;
+}
+
+function renderCopyrightReferencePage3() {
+  const classificationRows = [
+    ["A", "Books, pamphlets, articles and other writings", "Text"],
+    ["B", "Periodicals and newspapers", "Text"],
+    ["C", "Lectures, sermons, addresses", "Text"],
+    ["D", "Letters / notices", "Text"],
+    ["E", "Dramatic or dramatico-musical works", "Text / Artwork"],
+    ["F", "Musical compositions", "Musical composition / musical arrangement"],
+    ["G", "Works of drawing, painting, architecture, sculpture and similar works", "Artwork (2D or 3D)"],
+    ["H", "Original ornamental designs or models", "Artwork"],
+    ["I", "Illustrations, maps, plans, sketches", "Artwork"],
+    ["J", "Drawings or plastic works of a scientific or technical character", "Text / Artwork"],
+    ["K", "Photographic works", "Photographs"],
+    ["L", "Audiovisual works and cinematographic works", "Audiovisual recording"],
+    ["M", "Pictorial illustrations and advertising materials", "Artwork"],
+    ["N", "Computer programs", "Hard-coded source code"],
+    ["O", "Other literary, scholarly, scientific and artistic works", "Text / Artwork"],
+    ["P", "Sound recordings", "Sound recording"],
+    ["Q", "Broadcast records", "Broadcast"],
+    ["R", "Audiovisual performance", "Performance"],
+  ];
+
+  const applicationRequirements = [
+    "Filled out and signed BCRR Form 2025-1.",
+    "Copy of a government-issued ID of applicant owner/s and/or author/s.",
+    "For heirs: certificate of authority or affidavit.",
+    "Copy of the work in the filing format.",
+    "For Class A-D, G-K, M, O: electronic copy or photo of the work.",
+    "For Class N: manually-coded source code in PDF or text format.",
+  ];
+
+  const fees = [
+    ["Copyright Enrollment / Recordation (Region)", "PHP 550", "PHP 750"],
+    ["Copyright Enrollment & Recordation (Combo-NCR)", "PHP 700", "PHP 1,050"],
+    ["Discounted rate for 10-49 works of the same class and by the same author", "10-19: PHP 500", "PHP 700"],
+    ["Hardcopy of Original Certificate", "PHP 70", "PHP 50"],
+    ["Mailing/Courier", "Per actual charge", "Per actual charge"],
+  ];
+
+  return `
+    <div class="copyright-paper-wrap">
+      <div class="copyright-paper copyright-paper--reference">
+        <div class="copyright-paper__header copyright-paper__header--compact">
+          <div class="copyright-paper__title copyright-paper__title--small">BCRR Reference Page</div>
+          <div class="copyright-paper__tag">Page 3 Reference</div>
+        </div>
+
+        <div class="copyright-reference-columns">
+          <div class="copyright-reference-panel">
+            <div class="copyright-reference-title">Definition of Terms / Classification of Works</div>
+            <div class="copyright-reference-copy">
+              <p><strong>Author:</strong> The natural person who has created the work.</p>
+              <p><strong>Derivative Work:</strong> A work based upon one or more pre-existing works.</p>
+              <p><strong>Published:</strong> A work offered to the public with the consent of the owner.</p>
+              <p><strong>Pseudonym:</strong> A name used by the author other than the legal name.</p>
+            </div>
+
+            <table class="copyright-reference-table">
+              <thead>
+                <tr>
+                  <th>Class</th>
+                  <th>Classification of Works</th>
+                  <th>Acceptable Authorship Claim</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${classificationRows
+                  .map(
+                    ([code, work, claim]) => `
+                      <tr>
+                        <td>${code}</td>
+                        <td>${escapeHtml(work)}</td>
+                        <td>${escapeHtml(claim)}</td>
+                      </tr>
+                    `,
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="copyright-reference-panel">
+            <div class="copyright-reference-title">Application Requirements / Schedule of Fees</div>
+            <ul class="copyright-reference-list">
+              ${applicationRequirements.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+            </ul>
+
+            <div class="copyright-reference-subtitle">Types of Derivative Works</div>
+            <div class="copyright-reference-copy">
+              <p>A. Dramatization</p>
+              <p>B. Abridgment</p>
+              <p>C. Arrangement</p>
+              <p>D. Adaptation</p>
+              <p>E. Collection / Compilation</p>
+            </div>
+
+            <div class="copyright-reference-subtitle">Schedule of Fees</div>
+            <table class="copyright-reference-table">
+              <thead>
+                <tr>
+                  <th>Type of Fee</th>
+                  <th>Small Entity</th>
+                  <th>Big Entity</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${fees
+                  .map(
+                    ([label, small, big]) => `
+                      <tr>
+                        <td>${escapeHtml(label)}</td>
+                        <td>${escapeHtml(small)}</td>
+                        <td>${escapeHtml(big)}</td>
+                      </tr>
+                    `,
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        ${renderCopyrightPaperFooter(3)}
+      </div>
+    </div>
+  `;
+}
+
+function captureCopyrightGoogleData() {
+  const currentUser = getCurrentUser();
+  const countries = ["Philippines", "United States", "Japan", "Singapore", "Australia"];
+  const getValue = (id, fallback = "") =>
+    document.getElementById(id)?.value || wizardData[fallback] || "";
+
+  wizardData.copyrightSubmissionType =
+    document.querySelector('input[name="copyrightSubmissionType"]:checked')?.value ||
+    wizardData.copyrightSubmissionType ||
+    "electronic";
+  wizardData.copyrightSubmissionRegion = getValue("copyright-submission-region", "copyrightSubmissionRegion");
+  wizardData.copyrightSubmissionItso = getValue("copyright-submission-itso", "copyrightSubmissionItso");
+  wizardData.copyrightApplicationScale =
+    document.querySelector('input[name="copyrightApplicationScale"]:checked')?.value ||
+    wizardData.copyrightApplicationScale ||
+    "single";
+  wizardData.copyrightApplicationScope =
+    document.querySelector('input[name="copyrightApplicationScope"]:checked')?.value ||
+    wizardData.copyrightApplicationScope ||
+    "local";
+  wizardData.copyrightHardCopyRequested =
+    document.querySelector('input[name="copyrightHardCopyRequested"]:checked')?.value ||
+    wizardData.copyrightHardCopyRequested ||
+    "no";
+  wizardData.copyrightHardCopyQty = getValue("copyright-hard-copy-qty", "copyrightHardCopyQty");
+  wizardData.copyrightApplicantTypes = getCheckedValuesByName("copyrightApplicantTypes");
+  wizardData.copyrightAssetSize =
+    document.querySelector('input[name="copyrightAssetSize"]:checked')?.value ||
+    wizardData.copyrightAssetSize ||
+    "small";
+  wizardData.copyrightOwnerMode =
+    document.querySelector('input[name="copyrightOwnerMode"]:checked')?.value ||
+    wizardData.copyrightOwnerMode ||
+    "individual";
+
+  [
+    ["copyright-owner-first-name", "copyrightOwnerFirstName"],
+    ["copyright-owner-middle-name", "copyrightOwnerMiddleName"],
+    ["copyright-owner-surname", "copyrightOwnerSurname"],
+    ["copyright-owner-suffix", "copyrightOwnerSuffix"],
+    ["copyright-owner-isni", "copyrightOwnerIsni"],
+    ["copyright-owner-pseudonym", "copyrightOwnerPseudonym"],
+    ["copyright-owner-nationality", "copyrightOwnerNationality"],
+    ["copyright-owner-alien-cert", "copyrightOwnerAlienCertNo"],
+    ["copyright-owner-birthdate", "copyrightOwnerBirthDate"],
+    ["copyright-owner-institution-name", "copyrightOwnerInstitutionName"],
+    ["copyright-owner-institution-isni", "copyrightOwnerInstitutionIsni"],
+    ["copyright-owner-business-registration", "copyrightOwnerBusinessRegistration"],
+    ["copyright-owner-address", "copyrightOwnerAddress"],
+    ["copyright-owner-city", "copyrightOwnerCity"],
+    ["copyright-owner-province", "copyrightOwnerProvince"],
+    ["copyright-owner-region", "copyrightOwnerRegion"],
+    ["copyright-owner-country", "copyrightOwnerCountry"],
+    ["copyright-owner-zip", "copyrightOwnerZip"],
+    ["copyright-owner-email", "copyrightOwnerEmail"],
+    ["copyright-owner-contact", "copyrightOwnerContact"],
+    ["copyright-author-first-name", "copyrightAuthorFirstName"],
+    ["copyright-author-middle-name", "copyrightAuthorMiddleName"],
+    ["copyright-author-surname", "copyrightAuthorSurname"],
+    ["copyright-author-suffix", "copyrightAuthorSuffix"],
+    ["copyright-author-isni", "copyrightAuthorIsni"],
+    ["copyright-author-pseudonym", "copyrightAuthorPseudonym"],
+    ["copyright-author-nationality", "copyrightAuthorNationality"],
+    ["copyright-author-alien-cert", "copyrightAuthorAlienCertNo"],
+    ["copyright-author-birthdate", "copyrightAuthorBirthDate"],
+    ["copyright-author-address", "copyrightAuthorAddress"],
+    ["copyright-author-city", "copyrightAuthorCity"],
+    ["copyright-author-province", "copyrightAuthorProvince"],
+    ["copyright-author-region", "copyrightAuthorRegion"],
+    ["copyright-author-country", "copyrightAuthorCountry"],
+    ["copyright-author-zip", "copyrightAuthorZip"],
+    ["copyright-author-email", "copyrightAuthorEmail"],
+    ["copyright-author-contact", "copyrightAuthorContact"],
+    ["copyright-work-title", "copyrightWorkTitle"],
+    ["copyright-work-date", "copyrightWorkDate"],
+    ["copyright-work-reference", "copyrightWorkReference"],
+    ["copyright-work-place", "copyrightWorkPlace"],
+    ["copyright-work-classification", "copyrightWorkClassification"],
+    ["copyright-author-death-date", "copyrightAuthorDeathDate"],
+    ["copyright-coauthor-note", "copyrightCoAuthorNote"],
+    ["copyright-publisher-name", "copyrightPublisherName"],
+    ["copyright-publisher-isni", "copyrightPublisherIsni"],
+    ["copyright-publication-date", "copyrightPublicationDate"],
+    ["copyright-publication-country", "copyrightPublicationCountry"],
+    ["copyright-original-work-name", "copyrightOriginalWorkName"],
+    ["copyright-derivative-type", "copyrightDerivativeType"],
+    ["copyright-programming-language", "copyrightProgrammingLanguage"],
+    ["copyright-indigenous-details", "copyrightIndigenousDetails"],
+    ["copyright-ai-details", "copyrightAiDetails"],
+    ["copyright-certificate-number", "copyrightCertificateNumber"],
+    ["copyright-certificate-date", "copyrightCertificateDate"],
+    ["copyright-certificate-issued-by", "copyrightCertificateIssuedBy"],
+    ["copyright-signature-name", "copyrightSignatureName"],
+    ["copyright-signature-date", "copyrightSignatureDate"],
+  ].forEach(([id, key]) => {
+    wizardData[key] = getValue(id, key);
+  });
+
+  wizardData.copyrightOwnerNameType =
+    document.querySelector('input[name="copyrightOwnerNameType"]:checked')?.value ||
+    wizardData.copyrightOwnerNameType ||
+    "original";
+  wizardData.copyrightOwnerSex =
+    document.querySelector('input[name="copyrightOwnerSex"]:checked')?.value ||
+    wizardData.copyrightOwnerSex ||
+    "";
+  wizardData.copyrightOwnerCivilStatus =
+    document.getElementById("copyright-owner-civil-status")?.value ||
+    wizardData.copyrightOwnerCivilStatus ||
+    "";
+  wizardData.copyrightOwnerAlsoAuthor =
+    document.querySelector('input[name="copyrightOwnerAlsoAuthor"]:checked')?.value ||
+    wizardData.copyrightOwnerAlsoAuthor ||
+    "yes";
+
+  wizardData.copyrightAuthorNameType =
+    document.querySelector('input[name="copyrightAuthorNameType"]:checked')?.value ||
+    wizardData.copyrightAuthorNameType ||
+    "original";
+  wizardData.copyrightAuthorSex =
+    document.querySelector('input[name="copyrightAuthorSex"]:checked')?.value ||
+    wizardData.copyrightAuthorSex ||
+    "";
+  wizardData.copyrightAuthorCivilStatus =
+    document.getElementById("copyright-author-civil-status")?.value ||
+    wizardData.copyrightAuthorCivilStatus ||
+    "";
+
+  wizardData.copyrightDisclaimers = getCheckedValuesByName("copyrightDisclaimers");
+  wizardData.copyrightAuthorshipClaims = getCheckedValuesByName("copyrightAuthorshipClaims");
+
+  wizardData.copyrightAuthorDeceased =
+    document.querySelector('input[name="copyrightAuthorDeceased"]:checked')?.value ||
+    wizardData.copyrightAuthorDeceased ||
+    "no";
+  wizardData.copyrightHasCoAuthor =
+    document.querySelector('input[name="copyrightHasCoAuthor"]:checked')?.value ||
+    wizardData.copyrightHasCoAuthor ||
+    "no";
+  wizardData.copyrightPublished =
+    document.querySelector('input[name="copyrightPublished"]:checked')?.value ||
+    wizardData.copyrightPublished ||
+    "no";
+  wizardData.copyrightDerivativeWork =
+    document.querySelector('input[name="copyrightDerivativeWork"]:checked')?.value ||
+    wizardData.copyrightDerivativeWork ||
+    "no";
+  wizardData.copyrightIndigenousSource =
+    document.querySelector('input[name="copyrightIndigenousSource"]:checked')?.value ||
+    wizardData.copyrightIndigenousSource ||
+    "no";
+  wizardData.copyrightAiAssisted =
+    document.querySelector('input[name="copyrightAiAssisted"]:checked')?.value ||
+    wizardData.copyrightAiAssisted ||
+    "no";
+  wizardData.copyrightSubmittedDocs = getCheckedValuesByName("copyrightSubmittedDocs");
+  wizardData.copyrightTermsAgreement =
+    document.querySelector('input[name="copyrightTermsAgreement"]:checked')?.value ||
+    wizardData.copyrightTermsAgreement ||
+    "agree";
+  wizardData.copyrightPrivacyAgreement =
+    document.querySelector('input[name="copyrightPrivacyAgreement"]:checked')?.value ||
+    wizardData.copyrightPrivacyAgreement ||
+    "agree";
+
+  if (!countries.includes(wizardData.copyrightOwnerCountry)) {
+    wizardData.copyrightOwnerCountry = wizardData.copyrightOwnerCountry || "Philippines";
+  }
+  if (!countries.includes(wizardData.copyrightAuthorCountry)) {
+    wizardData.copyrightAuthorCountry = wizardData.copyrightAuthorCountry || "Philippines";
+  }
+
+  const ownerName =
+    wizardData.copyrightOwnerMode === "institutional"
+      ? wizardData.copyrightOwnerInstitutionName
+      : [
+          wizardData.copyrightOwnerFirstName,
+          wizardData.copyrightOwnerMiddleName,
+          wizardData.copyrightOwnerSurname,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+  const authorName = [
+    wizardData.copyrightAuthorFirstName,
+    wizardData.copyrightAuthorMiddleName,
+    wizardData.copyrightAuthorSurname,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+  wizardData.name =
+    ownerName || authorName || wizardData.copyrightSignatureName || currentUser.name;
+  wizardData.email =
+    wizardData.copyrightOwnerEmail ||
+    wizardData.copyrightAuthorEmail ||
+    currentUser.email ||
+    "";
+  wizardData.contact =
+    wizardData.copyrightOwnerContact ||
+    wizardData.copyrightAuthorContact ||
+    "";
+  wizardData.dept =
+    wizardData.copyrightOwnerInstitutionName || currentUser.dept || "Copyright Filing";
+  wizardData.title =
+    wizardData.copyrightWorkTitle || wizardData.title || "Untitled Copyright Work";
+  wizardData.worktype =
+    wizardData.copyrightWorkClassification || wizardData.worktype || "";
+  wizardData.description =
+    wizardData.copyrightAiDetails ||
+    wizardData.copyrightDerivativeType ||
+    wizardData.copyrightWorkPlace ||
+    wizardData.title;
+  wizardData.copyrightSignatureName =
+    wizardData.copyrightSignatureName || ownerName || authorName || currentUser.name;
+  wizardData.copyrightSignatureDate =
+    wizardData.copyrightSignatureDate || new Date().toISOString().split("T")[0];
+
+  syncRequirementUploadsToFiles("copyright");
+}
+
+function renderPatentOfficialFooter(pageNumber) {
+  return `
+    <div class="patent-official-footer">
+      <span>IPOPHL Form 100 - Patent Application Request</span>
+      <span>IPOPHL is an ISO 9001:2015 QMS Certified government agency</span>
+      <span>Page ${pageNumber} of 2</span>
+    </div>
+  `;
+}
+
+function renderPatentChecklistSheetRow(label, value = "") {
+  return `
+    <div class="patent-official-checklist-row">
+      <span>${label}</span>
+      <span class="patent-official-checklist-row__box">${escapeHtml(value || "")}</span>
+      <span>sheets</span>
+    </div>
+  `;
+}
+
+function renderPatentOfficialYesNo(value) {
+  return `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Yes", value === "yes", { round: true })}
+      ${renderPatentOfficialMark("No", value === "no", { round: true })}
+    </div>
+  `;
+}
+
+function renderPatentFormSheetBundle() {
+  return `
+    <div class="patent-paper-stack">
+      ${renderPatentFormSheet()}
+      ${renderPatentFormSheetPage2()}
+    </div>
+  `;
+}
+
+function renderPatentFormSheetPage2() {
+  const uploads = ensureRequirementUploads(wizardData);
+  const patentDocs = getRequiredDocumentsForType("patent");
+  const applicationRoute = wizardData.applicationRoute || "direct";
+  const hasPriorityClaim =
+    wizardData.priorityClaim === "yes" ||
+    Boolean(
+      wizardData.priorityNumber ||
+        wizardData.priorityDate ||
+        wizardData.priorityCountry,
+    );
+  const hasAgent = Boolean(
+    wizardData.agentLastName ||
+      wizardData.agentFirstName ||
+      wizardData.agentCompany ||
+      wizardData.agentRegistrationNo,
+  );
+  const sheetCounts = {
+    request: uploads["patent-application-form"] ? "1" : "",
+    description: uploads["invention-disclosure-statement"] ? "1" : "",
+    claims: uploads["claims-statement"] ? "1" : "",
+    abstract: uploads.abstract ? "1" : "",
+    drawings:
+      uploads["technical-drawings-diagrams"] ?
+        wizardData.drawingsCount || "1"
+      : "",
+    sequence: "",
+    printout: "",
+    electronic: "",
+  };
+  const totalSheets = Object.values(sheetCounts)
+    .map((value) => Number.parseInt(value || "0", 10) || 0)
+    .reduce((sum, value) => sum + value, 0);
+  const applicantPrintedName =
+    wizardData.signaturePrintedName ||
+    [
+      wizardData.applicantFirstName,
+      wizardData.applicantMiddleName,
+      wizardData.applicantLastName,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+  const mailingPreference = wizardData.certificateDelivery || "pickup";
+  const otherDocumentLabel =
+    (wizardData.supportingNotes || "").trim() || "____________________________";
+  const hasPctAnnex = applicationRoute === "pct";
+  const hasDivisionalAnnex = applicationRoute === "divisional";
+  const attachmentUploadsCount = Object.keys(uploads).length;
+
+  return `
+    <div class="patent-paper-wrap patent-paper-wrap--official">
+      <div class="patent-paper patent-paper--official patent-paper--official-page2">
+        <div class="patent-official-page-head">
+          <div class="patent-official-page-head__form">IPOPHL Form 100</div>
+        </div>
+
+        ${renderPatentOfficialSectionBar("CHECKLIST", "To be filled up by Applicant")}
+        <div class="patent-official-checklist-grid">
+          <div class="patent-official-checklist-col">
+            <div class="patent-official-checklist-note">This application contains the number of sheets:</div>
+            ${renderPatentChecklistSheetRow("1. Request", sheetCounts.request)}
+            ${renderPatentChecklistSheetRow("2. Description", sheetCounts.description)}
+            ${renderPatentChecklistSheetRow("3. Claims", sheetCounts.claims)}
+            ${renderPatentChecklistSheetRow("4. Abstract", sheetCounts.abstract)}
+            ${renderPatentChecklistSheetRow("5. Drawings", sheetCounts.drawings)}
+            ${renderPatentChecklistSheetRow("6. Sequence listings", sheetCounts.sequence)}
+            ${renderPatentChecklistSheetRow("Print-out", sheetCounts.printout)}
+            ${renderPatentChecklistSheetRow("Electronic copy (PDF)", sheetCounts.electronic)}
+            <div class="patent-official-checklist-total">
+              <span>TOTAL</span>
+              <span class="patent-official-checklist-row__box">${totalSheets || ""}</span>
+              <span>sheets</span>
+            </div>
+          </div>
+
+          <div class="patent-official-checklist-col patent-official-checklist-col--attachments">
+            <div class="patent-official-checklist-note">This application as filed is accompanied by the items checked below:</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Separate notarized power of attorney", hasAgent)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Copy of general power of attorney", hasAgent)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Priority document/s (see Priority Claim)", hasPriorityClaim)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Deed of assignment", wizardData.applicantType && wizardData.applicantType !== "individual")}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Checklist for the payment of fees", wizardData.paymentRequested || wizardData.paymentProofUploaded || wizardData.paymentVerified)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Physical data carrier containing Sequence Listing in PDF OCR", false)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Statement of compliance to requirements of Free and Prior Informed Consent of Indigenous Cultural Community", wizardData.indigenousKnowledge === "yes")}</div>
+
+            <div class="patent-official-checklist-subtitle">For PCT applications</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Amendments", hasPctAnnex)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Under PCT Article 19", hasPctAnnex)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Under PCT Article 34", false)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("International Search Report", hasPctAnnex)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("International Preliminary Examination", false)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("POA / ARA", hasAgent && hasPctAnnex)}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("PCT/IB/304, if applicable", false)}</div>
+
+            <div class="patent-official-checklist-subtitle">For Divisional Applications</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Certified true copy of the parent application, if applicable", hasDivisionalAnnex)}</div>
+
+            <div class="patent-official-checklist-subtitle">Other document/s</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark(`Other document/s (${attachmentUploadsCount} upload${attachmentUploadsCount === 1 ? "" : "s"} captured)`, attachmentUploadsCount > patentDocs.length)}</div>
+            <div class="patent-official-question-detail">${escapeHtml(otherDocumentLabel)}</div>
+          </div>
+        </div>
+
+        <div class="patent-official-inline-copy">
+          Figure number <span class="patent-inline-box">${escapeHtml(wizardData.figureNumber || "")}</span> of the drawing (if any) is suggested to accompany the abstract for publication.
+        </div>
+        <div class="patent-official-inline-copy">
+          <strong>Total Number of Claims:</strong> <span class="patent-inline-box">${escapeHtml(wizardData.claimsCount || "")}</span>
+        </div>
+        <div class="patent-official-inline-copy">If the Application for Patent is granted, Certificate of Registration to be:</div>
+        <div class="patent-official-choices-line">
+          ${renderPatentOfficialMark("Pickup at IPOPHL", mailingPreference === "pickup", { round: true })}
+          ${renderPatentOfficialMark("Mail to Applicant", mailingPreference === "applicant-mail", { round: true })}
+          ${renderPatentOfficialMark("Mail to Agent / Authorized Representative", mailingPreference === "agent-mail", { round: true })}
+        </div>
+        <div class="patent-official-note-line">Mailing may be subject to additional mailing fees.</div>
+
+        ${renderPatentOfficialSectionBar("ADDITIONAL INFORMATION", "Mandatory")}
+        <div class="patent-official-question-block">
+          <div class="patent-official-question-title"><span>1.</span><span>The subject matter of the application consists of, or relates to, biological materials and/or genetic resources. (RA 10055; EO 247)</span></div>
+          <div class="patent-official-question-meta">${renderPatentOfficialYesNo(wizardData.biologicalMaterial || "no")}</div>
+          <div class="patent-official-question-detail">${escapeHtml(wizardData.biologicalMaterialDetails || " ")}</div>
+        </div>
+        <div class="patent-official-question-block">
+          <div class="patent-official-question-title"><span>2.</span><span>The subject matter of the application consists of, or relates to, traditional knowledge. (RA 10055)</span></div>
+          <div class="patent-official-question-meta">${renderPatentOfficialYesNo(wizardData.traditionalKnowledge || "no")}</div>
+          <div class="patent-official-question-detail">${escapeHtml(wizardData.traditionalKnowledgeDetails || " ")}</div>
+        </div>
+        <div class="patent-official-question-block">
+          <div class="patent-official-question-title"><span>3.</span><span>The subject matter of the application consists of, or relates to, Indigenous Knowledge Systems and Practices. (RA 10055; IPOPHL-NCIP J.A.O. No. 1, 2016)</span></div>
+          <div class="patent-official-question-meta">${renderPatentOfficialYesNo(wizardData.indigenousKnowledge || "no")}</div>
+          <div class="patent-official-question-detail">${escapeHtml(wizardData.indigenousKnowledgeDetails || " ")}</div>
+        </div>
+
+        ${renderPatentOfficialSectionBar('IPOPHL PRIVACY STATEMENT AS PER RA 10173 ALSO KNOWN AS "DATA PRIVACY ACT OF 2012" AND SIGNATURE')}
+        <div class="patent-official-signature-grid">
+          <div class="patent-official-signature-panel">
+            <div class="patent-official-signature-choice">
+              ${renderPatentOfficialMark("Agree", (wizardData.privacyAgreement || "agree") === "agree", { round: true })}
+              ${renderPatentOfficialMark("Disagree", wizardData.privacyAgreement === "disagree", { round: true })}
+            </div>
+            <p>By ticking the AGREE box and affixing my signature to the right, I understand that I am giving consent for the collection, storage, sharing and other necessary processing of the personal information contained in this application, lawfully to the Intellectual Property Office of the Philippines (IPOPHL) and its partners, in the exercise of its mandate as the lead government agency for the protection of IP rights and in compliance with the provisions of RA 10173, also known as the Data Privacy Act of 2012.</p>
+          </div>
+          <div class="patent-official-signature-panel patent-official-signature-panel--center">
+            <p>I declare that all the information provided above are true and correct to the best of my knowledge.</p>
+            <div class="patent-official-sign-line"></div>
+            <div class="patent-official-sign-caption">SIGNATURE OVER PRINTED NAME</div>
+            <div class="patent-official-sign-name">${escapeHtml(applicantPrintedName || " ")}</div>
+          </div>
+        </div>
+
+        <div class="patent-official-disclaimer">
+          NOTE: Submission of this Application Form and Payment of the Filing Fees do not mean that the application process is already complete. The application review process involves several stages and IPOPHL may require additional supporting documents, as needed, during said stages. This application is subject to the periods prior to the publication prescribed, if any, in the IP Code and implementing rules to which the Philippines is a signatory. An application shall be deemed complete only upon completion of all stages and requirements, and payment of all required fees.
+        </div>
+
+        ${renderPatentOfficialFooter(2)}
+      </div>
+    </div>
+  `;
+}
+
+function renderUploadedFiles() {
+  const requirementFiles = Object.values(ensureRequirementUploads(wizardData));
+  const files = requirementFiles.length ? requirementFiles : wizardData.files || [];
+  if (!files.length) {
+    return `<div class="patent-upload-pill"><i class="fa-solid fa-folder-open"></i> No filing files attached yet</div>`;
+  }
+
+  return `
+    <div class="patent-upload-list">
+      ${files
+        .map(
+          (file) => `
+            <div class="patent-upload-pill">
+              <i class="fa-solid fa-file-lines"></i>
+              <span>${escapeHtml(file.requirementName || file.name)}</span>
+              <strong>${(file.size / 1024).toFixed(1)} KB</strong>
+            </div>
+          `,
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+function renderGuidedEditorHeader({
+  bureau = "Bureau of Patents",
+  title,
+  subtitle,
+  officeFields = [],
+}) {
+  return `
+    <div class="patent-editor-header">
+      <div>
+        <p class="patent-paper__eyebrow">${escapeHtml(bureau)}</p>
+        <h2>${escapeHtml(title)}</h2>
+        <p class="patent-paper__sub">${escapeHtml(subtitle)}</p>
+      </div>
+      <div class="patent-editor-office">
+        ${officeFields
+          .map((field) =>
+            renderPatentEditorInput(
+              field.label,
+              field.id,
+              field.value || "",
+              { disabled: true },
+            ),
+          )
+          .join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderGuidedPartyEditorSection({
+  title,
+  idBase,
+  keyBase,
+  organizationLabel = "Organization / Institution",
+  requiredName = false,
+  requiredEmail = false,
+}) {
+  return `
+    <div class="patent-editor-section">
+      <div class="patent-paper__section-title">${escapeHtml(title)}</div>
+
+      <div class="patent-editor-grid patent-editor-grid--two">
+        ${renderPatentEditorInput(
+          organizationLabel,
+          `${idBase}-organization`,
+          wizardData[`${keyBase}Organization`],
+          { placeholder: "If filing through an organization" },
+        )}
+        ${renderPatentEditorInput(
+          "Position / Title",
+          `${idBase}-position`,
+          wizardData[`${keyBase}Position`],
+          { placeholder: "Optional" },
+        )}
+      </div>
+
+      <div class="patent-editor-grid patent-editor-grid--three">
+        ${renderPatentEditorInput(
+          "Last Name",
+          `${idBase}-last-name`,
+          wizardData[`${keyBase}LastName`],
+          { placeholder: "Surname", required: requiredName },
+        )}
+        ${renderPatentEditorInput(
+          "First Name",
+          `${idBase}-first-name`,
+          wizardData[`${keyBase}FirstName`],
+          { placeholder: "Given name", required: requiredName },
+        )}
+        ${renderPatentEditorInput(
+          "Middle Name",
+          `${idBase}-middle-name`,
+          wizardData[`${keyBase}MiddleName`],
+          { placeholder: "Optional" },
+        )}
+      </div>
+
+      <div class="patent-editor-grid patent-editor-grid--one">
+        ${renderPatentEditorInput(
+          "Address",
+          `${idBase}-address`,
+          wizardData[`${keyBase}Address`],
+          {
+            placeholder: "Street, village, subdivision, barangay",
+            fullWidth: true,
+          },
+        )}
+      </div>
+
+      <div class="patent-editor-grid patent-editor-grid--four">
+        ${renderPatentEditorInput(
+          "Town / City",
+          `${idBase}-town`,
+          wizardData[`${keyBase}Town`],
+          { placeholder: "City / Municipality" },
+        )}
+        ${renderPatentEditorInput(
+          "Province / State",
+          `${idBase}-province`,
+          wizardData[`${keyBase}Province`],
+          { placeholder: "Province / State" },
+        )}
+        ${renderPatentEditorInput(
+          "ZIP / Postal Code",
+          `${idBase}-zip`,
+          wizardData[`${keyBase}Zip`],
+          { placeholder: "Postal code" },
+        )}
+        ${renderPatentEditorFieldShell(
+          "Country of Residence",
+          `<select class="patent-editor-field__control patent-editor-field__control--select" id="${idBase}-country">${renderPatentCountryOptions(
+            wizardData[`${keyBase}Country`] || "Philippines",
+          )}</select>`,
+        )}
+      </div>
+
+      <div class="patent-editor-grid patent-editor-grid--three">
+        ${renderPatentEditorInput(
+          "Contact Number",
+          `${idBase}-contact`,
+          wizardData[`${keyBase}Contact`],
+          { placeholder: "Mobile or landline" },
+        )}
+        ${renderPatentEditorInput(
+          "Email Address",
+          `${idBase}-email`,
+          wizardData[`${keyBase}Email`],
+          {
+            type: "email",
+            placeholder: "name@example.com",
+            required: requiredEmail,
+          },
+        )}
+        ${renderPatentEditorInput(
+          "Nationality",
+          `${idBase}-nationality`,
+          wizardData[`${keyBase}Nationality`],
+          { placeholder: "e.g. Filipino" },
+        )}
+      </div>
+    </div>
+  `;
+}
+
+function renderGuidedPartyOfficialSection(
+  title,
+  keyBase,
+  organizationLabel = "Organization / Institution",
+) {
+  return `
+    ${renderPatentOfficialSectionBar(title)}
+    <div class="patent-official-row patent-official-row--two">
+      ${renderPatentOfficialCell(
+        organizationLabel,
+        wizardData[`${keyBase}Organization`],
+      )}
+      ${renderPatentOfficialCell(
+        "Position / Title",
+        wizardData[`${keyBase}Position`],
+      )}
+    </div>
+    <div class="patent-official-row patent-official-row--three">
+      ${renderPatentOfficialCell("Last Name", wizardData[`${keyBase}LastName`])}
+      ${renderPatentOfficialCell("First Name", wizardData[`${keyBase}FirstName`])}
+      ${renderPatentOfficialCell(
+        "Middle Name",
+        wizardData[`${keyBase}MiddleName`],
+      )}
+    </div>
+    <div class="patent-official-row patent-official-row--one">
+      ${renderPatentOfficialCell(
+        "Address",
+        wizardData[`${keyBase}Address`],
+      )}
+    </div>
+    <div class="patent-official-row patent-official-row--four">
+      ${renderPatentOfficialCell("Town / City", wizardData[`${keyBase}Town`])}
+      ${renderPatentOfficialCell(
+        "Province / State",
+        wizardData[`${keyBase}Province`],
+      )}
+      ${renderPatentOfficialCell("ZIP Code", wizardData[`${keyBase}Zip`])}
+      ${renderPatentOfficialCell(
+        "Country",
+        wizardData[`${keyBase}Country`],
+      )}
+    </div>
+    <div class="patent-official-row patent-official-row--three">
+      ${renderPatentOfficialCell(
+        "Contact Number",
+        wizardData[`${keyBase}Contact`],
+      )}
+      ${renderPatentOfficialCell(
+        "Email Address",
+        wizardData[`${keyBase}Email`],
+      )}
+      ${renderPatentOfficialCell(
+        "Nationality",
+        wizardData[`${keyBase}Nationality`],
+      )}
+    </div>
+  `;
+}
+
+function renderGuidedOfficialHeader(formNo, title) {
+  return `
+    <div class="patent-official-header">
+      <div class="patent-official-brand">
+        <img src="images/ipophl_logo.png" alt="IPOPHL logo" class="patent-official-brand__logo" />
+        <div class="patent-official-brand__copy">
+          <div class="patent-official-brand__agency">Intellectual Property Office of the Philippines</div>
+          <div class="patent-official-brand__meta">28 Upper McKinley Rd., Fort Bonifacio, Taguig City 1634 PH</div>
+          <div class="patent-official-brand__meta">+63 (2) 7238-6300 | bop@ipophil.gov.ph</div>
+          <div class="patent-official-brand__title">${escapeHtml(title)}</div>
+        </div>
+      </div>
+
+      <div class="patent-official-office">
+        <div class="patent-official-office__form">${escapeHtml(formNo)}</div>
+        <div class="patent-official-office__label">For IPOPHL use only</div>
+        <div class="patent-official-office__table">
+          ${renderPatentOfficialOfficeRow("Application No.", "")}
+          ${renderPatentOfficialOfficeRow("Date Received", "")}
+          ${renderPatentOfficialOfficeRow("Date Mailed", "")}
+          ${renderPatentOfficialOfficeRow("IPSO / ITSO Code", "")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderGuidedOfficialFooter(formNo, title, pageNumber, totalPages = 2) {
+  return `
+    <div class="patent-official-footer">
+      <span>${escapeHtml(formNo)} - ${escapeHtml(title)}</span>
+      <span>IPOPHL is an ISO 9001:2015 QMS Certified government agency</span>
+      <span>Page ${pageNumber} of ${totalPages}</span>
+    </div>
+  `;
+}
+
+function renderGuidedChecklistMetric(label, value, suffix = "") {
+  return `
+    <div class="patent-official-checklist-row">
+      <span>${escapeHtml(label)}</span>
+      <span class="patent-official-checklist-row__box">${escapeHtml(value || "")}</span>
+      <span>${escapeHtml(suffix)}</span>
+    </div>
+  `;
+}
+
+function renderGuidedUploadChecklist(formType) {
+  const uploads = ensureRequirementUploads(wizardData);
+  return getRequiredDocumentsForType(formType)
+    .map(
+      (doc) => `
+        <div class="patent-official-check-item">
+          ${renderPatentOfficialMark(doc.name, Boolean(uploads[doc.key]))}
+        </div>
+      `,
+    )
+    .join("");
+}
+
+function getPartyPrintedName(keyBase) {
+  const named = [
+    wizardData[`${keyBase}FirstName`],
+    wizardData[`${keyBase}MiddleName`],
+    wizardData[`${keyBase}LastName`],
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  return named || wizardData[`${keyBase}Organization`] || "";
+}
+
+function renderSimpleGuidedSummary(items) {
+  return `
+    <ul class="patent-gform-note-list">
+      ${items
+        .filter((item) => item && item.value)
+        .map(
+          (item) => `<li><strong>${escapeHtml(item.label)}:</strong> ${escapeHtml(item.value)}</li>`,
+        )
+        .join("")}
+    </ul>
+  `;
+}
+
+function renderUtilityEditorHeader(title, subtitle) {
+  return renderGuidedEditorHeader({
+    title,
+    subtitle,
+    officeFields: [
+      { label: "Application No.", id: "utility-office-app-no" },
+      { label: "Date Received", id: "utility-office-date-received" },
+      { label: "Date Mailed", id: "utility-office-date-mailed" },
+      { label: "Form Tag", id: "utility-office-form-tag", value: "IPOPHL Form 200" },
+    ],
+  });
+}
+
+function getUtilityPartyValue(keyBase, field) {
+  const directValue = wizardData[`${keyBase}${field}`];
+  if (directValue) return directValue;
+
+  if (
+    keyBase === "utilityMaker" &&
+    (wizardData.utilityApplicantIsMaker || "no") === "yes"
+  ) {
+    return wizardData[`utilityApplicant${field}`] || "";
+  }
+
+  return "";
+}
+
+function getUtilityPartyPrintedName(keyBase) {
+  const named = [
+    getUtilityPartyValue(keyBase, "FirstName"),
+    getUtilityPartyValue(keyBase, "MiddleName"),
+    getUtilityPartyValue(keyBase, "LastName"),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+  return named || getUtilityPartyValue(keyBase, "Organization");
+}
+
+function hasUtilityPriorityClaim() {
+  return (
+    (wizardData.utilityPriorityClaim || "no") === "yes" ||
+    Boolean(
+      wizardData.utilityPriorityNumber ||
+        wizardData.utilityPriorityDate ||
+        wizardData.utilityPriorityCountry,
+    )
+  );
+}
+
+function getUtilityFormSteps() {
+  return [
+    "Route, Title & Applicant",
+    "Maker & Representative",
+    "Checklist, Mailing & Uploads",
+    "Final Form 200 Preview",
+  ];
+}
+
+function getUtilityProgressPercent() {
+  return Math.max(25, Math.min(100, currentWizardStep * 25));
+}
+
+function renderUtilityGoogleForm(
+  backTarget = "filing-hub",
+  backLabel = "Filing Hub",
+) {
+  const steps = getUtilityFormSteps();
+  const activeStepTitle = steps[currentWizardStep - 1] || steps[0];
+
+  return `
+    ${renderBackNav(backTarget, backLabel)}
+    <div class="patent-gform-shell">
+      <div class="patent-gform-header">
+        <div class="patent-gform-header-bar" style="background:linear-gradient(135deg, #6366f1, #4338ca);"></div>
+        <div class="patent-gform-card patent-gform-card--hero">
+          <span class="patent-gform-kicker">IPOPHL FORM 200</span>
+          <h1>Fillable Utility Model Form</h1>
+          <p>Complete the Utility Model registration request online, then review a paper-style Form 200 preview before submission.</p>
+          <div class="patent-gform-meta">
+            <span><i class="fa-solid fa-gears"></i> 4 guided sections</span>
+            <span><i class="fa-solid fa-file-lines"></i> 2-page office preview</span>
+            <span><i class="fa-solid fa-building-shield"></i> IPOPHL Form 200 layout</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="patent-gform-layout">
+        <div class="patent-gform-main">
+          <div class="patent-step-strip">
+            ${steps
+              .map(
+                (step, index) => `
+                  <div class="patent-step-chip ${index + 1 === currentWizardStep ? "active" : ""} ${index + 1 < currentWizardStep ? "done" : ""}">
+                    <span class="patent-step-chip__num">${index + 1}</span>
+                    <span class="patent-step-chip__label">${step}</span>
+                  </div>
+                `,
+              )
+              .join("")}
+          </div>
+
+          ${renderUtilityGoogleStep()}
+
+          <div class="patent-gform-actions">
+            <div class="patent-gform-actions__left">
+              ${
+                currentWizardStep > 1
+                  ? `<button class="btn btn-secondary" onclick="prevWizardStep()"><i class="fa-solid fa-arrow-left"></i> Previous</button>`
+                  : ""
+              }
+            </div>
+            <div class="patent-gform-actions__right">
+              <button class="btn btn-outline-navy" onclick="saveFormDraft()"><i class="fa-solid fa-floppy-disk"></i> Save Draft</button>
+              ${
+                currentWizardStep < 4
+                  ? `<button class="btn btn-primary" onclick="nextWizardStep()">Next Section <i class="fa-solid fa-arrow-right"></i></button>`
+                  : `<button class="btn btn-success" onclick="submitForm()">Submit Utility Model Form <i class="fa-solid fa-paper-plane"></i></button>`
+              }
+            </div>
+          </div>
+        </div>
+
+        <aside class="patent-gform-sidebar">
+          <div class="patent-gform-card">
+            <span class="patent-gform-side-label">Current Section</span>
+            <h3>${activeStepTitle}</h3>
+            <div class="patent-progress-bar">
+              <span style="width:${getUtilityProgressPercent()}%; background:linear-gradient(135deg, #6366f1, #4338ca);"></span>
+            </div>
+            <p>Step ${currentWizardStep} of 4. The last step renders your completed Form 200-style preview.</p>
+          </div>
+
+          <div class="patent-gform-card">
+            <span class="patent-gform-side-label">How This Works</span>
+            <ul class="patent-gform-note-list">
+              <li>The guided fields are arranged around the same major sections shown on IPOPHL Form 200.</li>
+              <li>The last screen renders the Utility Model Registration Request as a paper-style two-page preview.</li>
+              <li>Required uploads still need to be attached before submission is allowed.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  `;
+}
+
+function renderUtilityGoogleStep() {
+  if (currentWizardStep === 1) return renderUtilityRouteApplicantStep();
+  if (currentWizardStep === 2) return renderUtilityMakerSpecificationStep();
+  if (currentWizardStep === 3) return renderUtilityUploadsStep();
+  return renderUtilityPreviewStep();
+}
+
+function renderUtilityRouteApplicantStep() {
+  wizardData.utilityApplicationRoute =
+    wizardData.utilityApplicationRoute || "direct";
+  wizardData.utilityPriorityClaim =
+    wizardData.utilityPriorityClaim || (hasUtilityPriorityClaim() ? "yes" : "no");
+  wizardData.utilityApplicantType =
+    wizardData.utilityApplicantType || "individual";
+  wizardData.utilityEntityStatus =
+    wizardData.utilityEntityStatus || "small";
+  wizardData.utilityApplicantIsMaker =
+    wizardData.utilityApplicantIsMaker || "no";
+
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 1</span>
+      <h2>Route, Title, and Applicant</h2>
+      <p>Fill out the filing route, title, and applicant details that appear on page 1 of the Utility Model Form 200 preview.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        ${renderUtilityEditorHeader("Utility Model Registration Request", "Editable filing route, title, and applicant details based on IPOPHL Form 200.")}
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">1. Filing Route and Title</div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Application Route</span>
+            <div class="patent-choice-grid patent-choice-grid--three">
+              ${renderPatentChoice("utilityApplicationRoute", "direct", "Direct Filing")}
+              ${renderPatentChoice("utilityApplicationRoute", "pct", "PCT")}
+              ${renderPatentChoice("utilityApplicationRoute", "divisional", "Divisional")}
+            </div>
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">With Claim of Priority</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("utilityPriorityClaim", "yes", "Yes")}
+              ${renderPatentChoice("utilityPriorityClaim", "no", "No")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorInput("Title of Utility Model", "utility-title", wizardData.title, { placeholder: "Enter the exact title used in filing", fullWidth: true, required: true })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">2. Divisional, PCT, and Priority Details</div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Parent Application No.", "utility-divisional-parent-no", wizardData.utilityDivisionalParentNo, { placeholder: "For divisional applications" })}
+            ${renderPatentEditorInput("Parent Filing Date", "utility-divisional-parent-date", wizardData.utilityDivisionalParentDate, { type: "date" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("International Application Number", "utility-pct-application-no", wizardData.utilityPctApplicationNo, { placeholder: "For PCT national phase entry" })}
+            ${renderPatentEditorInput("International Filing Date", "utility-pct-filing-date", wizardData.utilityPctFilingDate, { type: "date" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("International Publication Number", "utility-pct-publication-no", wizardData.utilityPctPublicationNo, { placeholder: "If applicable" })}
+            ${renderPatentEditorInput("International Publication Date", "utility-pct-publication-date", wizardData.utilityPctPublicationDate, { type: "date" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Prior Foreign Application Number/s", "utility-priority-number", wizardData.utilityPriorityNumber, { placeholder: "If claiming priority" })}
+            ${renderPatentEditorInput("Foreign Filing Date", "utility-priority-date", wizardData.utilityPriorityDate, { type: "date" })}
+            ${renderPatentEditorInput("Country", "utility-priority-country", wizardData.utilityPriorityCountry, { placeholder: "Country of earlier filing" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorSelect(
+              "Certified Copy Attached?",
+              "utility-priority-certified",
+              wizardData.utilityPriorityCertifiedCopy,
+              [
+                { value: "", label: "Select..." },
+                { value: "yes", label: "Yes" },
+                { value: "no", label: "No" },
+              ],
+              { fullWidth: true },
+            )}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">3. Applicant Status</div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Type of Applicant</span>
+              <div class="patent-choice-grid">
+                ${renderPatentChoice("utilityApplicantType", "individual", "Individual")}
+                ${renderPatentChoice("utilityApplicantType", "company", "Company / Corporation")}
+                ${renderPatentChoice("utilityApplicantType", "school", "School")}
+                ${renderPatentChoice("utilityApplicantType", "government", "Government")}
+              </div>
+            </div>
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Entity Size</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderPatentChoice("utilityEntityStatus", "big", "Big")}
+                ${renderPatentChoice("utilityEntityStatus", "small", "Small")}
+              </div>
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Sex</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderPatentChoice("utilityApplicantSex", "male", "Male")}
+                ${renderPatentChoice("utilityApplicantSex", "female", "Female")}
+              </div>
+            </div>
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">The Applicant is also the Maker</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderPatentChoice("utilityApplicantIsMaker", "yes", "Yes")}
+                ${renderPatentChoice("utilityApplicantIsMaker", "no", "No")}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${renderGuidedPartyEditorSection({
+          title: "4. Applicant Contact Details",
+          idBase: "utility-applicant",
+          keyBase: "utilityApplicant",
+          organizationLabel: "Name of Company / Corporation / Government Agency / School",
+          requiredName: true,
+          requiredEmail: true,
+        })}
+      </div>
+    </div>
+  `;
+}
+
+function renderUtilityMakerSpecificationStep() {
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 2</span>
+      <h2>Maker and Authorized Representative</h2>
+      <p>Complete the maker and resident agent or authorized representative blocks that appear on page 1 of the finished form.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">5. Maker Information</div>
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Maker Sex</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderPatentChoice("utilityMakerSex", "male", "Male")}
+                ${renderPatentChoice("utilityMakerSex", "female", "Female")}
+              </div>
+            </div>
+            <div class="patent-gform-note" style="margin:0;">
+              If the applicant is also the maker, you can leave the maker fields blank and the final preview will reuse the applicant details.
+            </div>
+          </div>
+        </div>
+
+        ${renderGuidedPartyEditorSection({
+          title: "6. Maker Contact Details",
+          idBase: "utility-maker",
+          keyBase: "utilityMaker",
+          organizationLabel: "Institution / Department (optional)",
+        })}
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">7. Resident Agent / Authorized Representative</div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Agent Number", "utility-agent-number", wizardData.utilityAgentNumber, { placeholder: "If available" })}
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Sex</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderPatentChoice("utilityAgentSex", "male", "Male")}
+                ${renderPatentChoice("utilityAgentSex", "female", "Female")}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${renderGuidedPartyEditorSection({
+          title: "8. Representative Contact Details",
+          idBase: "utility-agent",
+          keyBase: "utilityAgent",
+          organizationLabel: "Company Name / Law Firm",
+        })}
+      </div>
+    </div>
+  `;
+}
+
+function renderUtilityUploadsStep() {
+  wizardData.utilityCertificateDelivery =
+    wizardData.utilityCertificateDelivery || wizardData.certificateDelivery || "pickup";
+  wizardData.utilityBiologicalMaterial =
+    wizardData.utilityBiologicalMaterial || wizardData.biologicalMaterial || "no";
+  wizardData.utilityTraditionalKnowledge =
+    wizardData.utilityTraditionalKnowledge || wizardData.traditionalKnowledge || "no";
+  wizardData.utilityIndigenousKnowledge =
+    wizardData.utilityIndigenousKnowledge || wizardData.indigenousKnowledge || "no";
+  wizardData.utilityPrivacyAgreement =
+    wizardData.utilityPrivacyAgreement || wizardData.privacyAgreement || "agree";
+
+  const uploadedCount = getUploadedRequiredCount("utility", wizardData);
+  const totalRequired = getRequiredDocumentCount("utility");
+
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 3</span>
+      <h2>Checklist, Mailing, and Uploads</h2>
+      <p>Complete the second-page checklist details, mailing preference, privacy declaration, and required uploads.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">9. Checklist Sheet Counts</div>
+
+          <div class="patent-editor-grid patent-editor-grid--four">
+            ${renderPatentEditorInput("Request", "utility-request-sheets", wizardData.utilityRequestSheets, { placeholder: "Sheets" })}
+            ${renderPatentEditorInput("Description", "utility-description-sheets", wizardData.utilityDescriptionSheets, { placeholder: "Sheets" })}
+            ${renderPatentEditorInput("Claims", "utility-claims-sheets", wizardData.utilityClaimsSheets, { placeholder: "Sheets" })}
+            ${renderPatentEditorInput("Abstract", "utility-abstract-sheets", wizardData.utilityAbstractSheets, { placeholder: "Sheets" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Drawing/s", "utility-drawings-sheets", wizardData.utilityDrawingsSheets, { placeholder: "Sheets" })}
+            ${renderPatentEditorInput("Sequence Listings Print-out", "utility-sequence-printout-sheets", wizardData.utilitySequencePrintoutSheets, { placeholder: "Sheets" })}
+            ${renderPatentEditorInput("Sequence Listings Electronic Copy (PDF)", "utility-sequence-electronic-sheets", wizardData.utilitySequenceElectronicSheets, { placeholder: "Sheets" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Figure Number", "utility-figure-number", wizardData.utilityFigureNumber, { placeholder: "If any" })}
+            ${renderPatentEditorInput("Total Number of Claims", "utility-claims-total", wizardData.utilityClaimsTotal, { placeholder: "If any" })}
+            ${renderPatentEditorInput("Printed Name for Signature", "utility-signature-name", wizardData.signaturePrintedName || getPartyPrintedName("utilityApplicant"), { placeholder: "Defaults to applicant name" })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Certificate of Registration Delivery</span>
+            <div class="patent-choice-grid">
+              ${renderPatentChoice("utilityCertificateDelivery", "pickup", "Pickup at IPOPHL")}
+              ${renderPatentChoice("utilityCertificateDelivery", "applicant-mail", "Mail to Applicant")}
+              ${renderPatentChoice("utilityCertificateDelivery", "agent-mail", "Mail to Agent / Authorized Representative")}
+            </div>
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">10. Filing Packet Items</div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Accompanying Documents</span>
+            <div class="patent-choice-grid">
+              ${renderCopyrightChoice("utilityAccompanyingItems", "notarized-poa", "Separate notarized power of attorney", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "general-poa", "Copy of general power of attorney", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "priority-docs", "Priority document/s", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "deed-assignment", "Deed of assignment", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "payment-fees", "Cheques for the payment of fees", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "sequence-carrier", "Physical data carrier containing sequence listing in PDF OCR", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "free-prior-informed-consent", "Statement of compliance to Free and Prior Informed Consent requirements", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "pct-amendments", "PCT Amendments", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "pct-article-19", "PCT Article 19", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "pct-article-34", "PCT Article 34", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "pct-search-report", "International Search Report", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "pct-prelim-exam", "International Preliminary Examination", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "pct-poa-ara", "POA / ARA", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "pct-ib-304", "PCT/IB/304", { multiple: true })}
+              ${renderCopyrightChoice("utilityAccompanyingItems", "divisional-certified-copy", "Certified true copy of the parent application", { multiple: true })}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorInput("Other document/s (please specify)", "utility-other-documents", wizardData.utilityOtherDocuments, { placeholder: "Optional", fullWidth: true })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">11. Additional Information and Signature</div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Biological materials and/or genetic resources</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("utilityBiologicalMaterial", "yes", "Yes")}
+              ${renderPatentChoice("utilityBiologicalMaterial", "no", "No")}
+            </div>
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Nature and source of origin of the biological materials and/or genetic resources", "utility-biological-details", wizardData.biologicalMaterialDetails, { placeholder: "If yes, provide details.", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Traditional knowledge</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("utilityTraditionalKnowledge", "yes", "Yes")}
+              ${renderPatentChoice("utilityTraditionalKnowledge", "no", "No")}
+            </div>
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Nature and source of origin of the traditional knowledge", "utility-traditional-details", wizardData.traditionalKnowledgeDetails, { placeholder: "If yes, provide details.", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Indigenous Knowledge Systems and Practices</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("utilityIndigenousKnowledge", "yes", "Yes")}
+              ${renderPatentChoice("utilityIndigenousKnowledge", "no", "No")}
+            </div>
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Nature and source of origin of the indigenous knowledge systems and practices", "utility-indigenous-details", wizardData.indigenousKnowledgeDetails, { placeholder: "If yes, provide details.", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">IPOPHL Privacy Statement</span>
+            <div class="patent-choice-grid patent-choice-grid--two">
+              ${renderPatentChoice("utilityPrivacyAgreement", "agree", "Agree")}
+              ${renderPatentChoice("utilityPrivacyAgreement", "disagree", "Disagree")}
+            </div>
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">12. Required Uploads</div>
+          <p class="patent-gform-section-copy" style="margin-top:0;">${uploadedCount} of ${totalRequired} required documents uploaded.</p>
+          <div style="margin-top:18px;">${renderRequirementChecklistPanel("utility")}</div>
+          <div style="margin-top:24px;">${renderDynamicRequirementUploaders("utility")}</div>
+          <div id="uploadStatus" style="margin-top:24px;">${uploadedCount > 0 ? renderUploadedFiles() : ""}</div>
+          <div style="margin-top:24px;">${renderConditionalPaymentUploadPanel(wizardData, { infoOnly: true })}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderUtilityPreviewStep() {
+  const route = wizardData.utilityApplicationRoute || "direct";
+  const routeLabel =
+    route === "pct" ? "PCT" : route === "divisional" ? "Divisional" : "Direct";
+
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 4</span>
+      <h2>Final Form 200 Preview</h2>
+      <p>The preview below composes your utility model submission into a paper-style layout based on the IPOPHL Form 200 Utility Model Registration Request.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      ${renderUtilityFormSheetBundle()}
+    </div>
+
+    <div class="patent-gform-card">
+      <h3>Submission Summary</h3>
+      ${renderSimpleGuidedSummary([
+        { label: "Applicant", value: getPartyPrintedName("utilityApplicant") },
+        { label: "Maker", value: getUtilityPartyPrintedName("utilityMaker") },
+        { label: "Title", value: wizardData.title },
+        { label: "Route", value: hasUtilityPriorityClaim() ? `${routeLabel} / w/ Claim of Priority` : routeLabel },
+        { label: "Uploaded Requirements", value: `${getUploadedRequiredCount("utility", wizardData)} / ${getRequiredDocumentCount("utility")}` },
+      ])}
+    </div>
+  `;
+}
+
+function renderUtilityFormSheetBundle() {
+  return `
+    <div class="patent-paper-stack">
+      ${renderUtilityFormSheetPage1()}
+      ${renderUtilityFormSheetPage2()}
+    </div>
+  `;
+}
+
+function renderUtilityFormSheetPage1() {
+  const route = wizardData.utilityApplicationRoute || "direct";
+  const applicantType = wizardData.utilityApplicantType || "individual";
+  const entityStatus = wizardData.utilityEntityStatus || "small";
+  const priorityRows = [
+    {
+      number: wizardData.utilityPriorityNumber,
+      date: formatPatentOfficialDate(wizardData.utilityPriorityDate),
+      country: wizardData.utilityPriorityCountry,
+      certified: wizardData.utilityPriorityCertifiedCopy,
+    },
+    { number: "", date: "", country: "", certified: "" },
+    { number: "", date: "", country: "", certified: "" },
+  ];
+  const applicantTypeMarkup = [
+    ["individual", "Individual"],
+    ["company", "Company / Corporation"],
+    ["school", "School"],
+    ["government", "Government"],
+  ]
+    .map(([value, label]) =>
+      renderPatentOfficialMark(label, applicantType === value),
+    )
+    .join("");
+  const entityMarkup = `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Big", entityStatus === "big", { round: true })}
+      ${renderPatentOfficialMark("Small", entityStatus === "small", { round: true })}
+    </div>
+  `;
+  const applicantSexMarkup = `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Male", wizardData.utilityApplicantSex === "male", { round: true })}
+      ${renderPatentOfficialMark("Female", wizardData.utilityApplicantSex === "female", { round: true })}
+    </div>
+  `;
+  const makerSexMarkup = `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Male", getUtilityPartyValue("utilityMaker", "Sex") === "male", { round: true })}
+      ${renderPatentOfficialMark("Female", getUtilityPartyValue("utilityMaker", "Sex") === "female", { round: true })}
+    </div>
+  `;
+  const agentSexMarkup = `
+    <div class="patent-official-choice-row">
+      ${renderPatentOfficialMark("Male", wizardData.utilityAgentSex === "male", { round: true })}
+      ${renderPatentOfficialMark("Female", wizardData.utilityAgentSex === "female", { round: true })}
+    </div>
+  `;
+
+  return `
+    <div class="patent-paper-wrap patent-paper-wrap--official">
+      <div class="patent-paper patent-paper--official">
+        <div class="patent-official-header">
+          <div class="patent-official-brand">
+            <img src="images/ipophl_logo.png" alt="IPOPHL logo" class="patent-official-brand__logo" />
+            <div class="patent-official-brand__copy">
+              <div class="patent-official-brand__agency">Intellectual Property Office of the Philippines</div>
+              <div class="patent-official-brand__meta">28 Upper McKinley Rd, Fort Bonifacio, Taguig City 1634 PH</div>
+              <div class="patent-official-brand__meta">+63 (2) 7238-6300 | ask@ipophil.gov.ph</div>
+              <div class="patent-official-brand__title">UTILITY MODEL REGISTRATION REQUEST</div>
+            </div>
+          </div>
+
+          <div class="patent-official-office">
+            <div class="patent-official-office__form">IPOPHL Form 200</div>
+            <div class="patent-official-office__label">For IPOPHL use only</div>
+            <div class="patent-official-office__table">
+              ${renderPatentOfficialOfficeRow("Application No.", "")}
+              ${renderPatentOfficialOfficeRow("Date Received", "")}
+              ${renderPatentOfficialOfficeRow("Date Mailed", "")}
+              ${renderPatentOfficialOfficeRow("IPSO / ITSO Code", "")}
+            </div>
+          </div>
+        </div>
+
+        <div class="patent-official-route">
+          ${renderPatentOfficialMark("Direct", route === "direct")}
+          ${renderPatentOfficialMark("PCT", route === "pct")}
+          ${renderPatentOfficialMark("Divisional", route === "divisional")}
+          ${renderPatentOfficialMark("w/ Claim of Priority", hasUtilityPriorityClaim())}
+        </div>
+
+        ${renderPatentOfficialSectionBar("TITLE OF UTILITY MODEL")}
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("", wizardData.title, { cellClass: "patent-official-cell--compact" })}
+        </div>
+
+        ${renderPatentOfficialSectionBar("DIVISIONAL INFORMATION", "For Divisional Applications, if applicable")}
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Parent Application No.", wizardData.utilityDivisionalParentNo)}
+          ${renderPatentOfficialCell("Parent Filing Date", formatPatentOfficialDate(wizardData.utilityDivisionalParentDate))}
+        </div>
+
+        ${renderPatentOfficialSectionBar("PCT INFORMATION", "For National Phase Entry Applications, if applicable")}
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("International Application Number", wizardData.utilityPctApplicationNo)}
+          ${renderPatentOfficialCell("International Filing Date (yyyy/mm/dd)", formatPatentOfficialDate(wizardData.utilityPctFilingDate))}
+        </div>
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("International Publication Number", wizardData.utilityPctPublicationNo)}
+          ${renderPatentOfficialCell("International Publication Date (yyyy/mm/dd)", formatPatentOfficialDate(wizardData.utilityPctPublicationDate))}
+        </div>
+
+        ${renderPatentOfficialSectionBar("PRIORITY CLAIM/S", "If applicable")}
+        <div class="patent-official-row patent-official-row--priority-head">
+          <div class="patent-official-head-cell">Prior Foreign Application Number/s</div>
+          <div class="patent-official-head-cell">Foreign Filing Date (yyyy/mm/dd)</div>
+          <div class="patent-official-head-cell">Country</div>
+          <div class="patent-official-head-cell">Certified Copy attached?</div>
+        </div>
+        ${priorityRows
+          .map(
+            (row) => `
+              <div class="patent-official-row patent-official-row--priority">
+                ${renderPatentOfficialCell("", row.number, { cellClass: "patent-official-cell--compact" })}
+                ${renderPatentOfficialCell("", row.date, { cellClass: "patent-official-cell--compact" })}
+                ${renderPatentOfficialCell("", row.country, { cellClass: "patent-official-cell--compact" })}
+                ${renderPatentOfficialCell("", renderPatentOfficialYesNo(row.certified), {
+                  raw: true,
+                  cellClass: "patent-official-cell--compact",
+                  valueClass: "patent-official-cell__value--choices",
+                })}
+              </div>
+            `,
+          )
+          .join("")}
+        <div class="patent-official-note-line">To add more priority claim/s, please use IPOPHL Form 120 - Supplemental Priority Form</div>
+
+        ${renderPatentOfficialSectionBar("APPLICANT INFORMATION", "For individual applicants, you may skip Name of Company/Government/School and Position fields")}
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Type of Applicant", applicantTypeMarkup, {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+          ${renderPatentOfficialCell(
+            "Name of Company / Corporation / Government Agency / School",
+            `
+              <div>${escapeHtml(wizardData.utilityApplicantOrganization || " ")}</div>
+              <div style="margin-top:6px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <strong>Entity</strong>
+                ${entityMarkup}
+              </div>
+            `,
+            { raw: true },
+          )}
+        </div>
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Position", wizardData.utilityApplicantPosition)}
+          ${renderPatentOfficialCell("Sex", applicantSexMarkup, {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Last Name", wizardData.utilityApplicantLastName)}
+          ${renderPatentOfficialCell("First Name", wizardData.utilityApplicantFirstName)}
+          ${renderPatentOfficialCell("Middle Name", wizardData.utilityApplicantMiddleName)}
+          ${renderPatentOfficialCell("The Applicant is also the Maker", renderPatentOfficialYesNo(wizardData.utilityApplicantIsMaker || "no"), {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Address (Complete street info, village, subdivision, barangay)", wizardData.utilityApplicantAddress)}
+        </div>
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Town / City", wizardData.utilityApplicantTown)}
+          ${renderPatentOfficialCell("Province / State", wizardData.utilityApplicantProvince)}
+          ${renderPatentOfficialCell("Zip Code", wizardData.utilityApplicantZip)}
+          ${renderPatentOfficialCell("Country of Residence", wizardData.utilityApplicantCountry)}
+        </div>
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell("Contact No.", wizardData.utilityApplicantContact)}
+          ${renderPatentOfficialCell("Email Address (Required)", wizardData.utilityApplicantEmail)}
+          ${renderPatentOfficialCell("Nationality", wizardData.utilityApplicantNationality)}
+        </div>
+        <div class="patent-official-note-line">At least one Applicant is mandatory. The applicant with no agent or authorized representative must inform the office of any changes in the contact information.</div>
+
+        ${renderPatentOfficialSectionBar("MAKER INFORMATION", "If the maker is not the same as the applicant")}
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Last Name", getUtilityPartyValue("utilityMaker", "LastName"))}
+          ${renderPatentOfficialCell("First Name", getUtilityPartyValue("utilityMaker", "FirstName"))}
+          ${renderPatentOfficialCell("Middle Name", getUtilityPartyValue("utilityMaker", "MiddleName"))}
+          ${renderPatentOfficialCell("Sex", makerSexMarkup, {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Address (Complete street info, village, subdivision, barangay)", getUtilityPartyValue("utilityMaker", "Address"))}
+        </div>
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Town / City", getUtilityPartyValue("utilityMaker", "Town"))}
+          ${renderPatentOfficialCell("Province / State", getUtilityPartyValue("utilityMaker", "Province"))}
+          ${renderPatentOfficialCell("Zip Code", getUtilityPartyValue("utilityMaker", "Zip"))}
+          ${renderPatentOfficialCell("Country of Residence", getUtilityPartyValue("utilityMaker", "Country"))}
+        </div>
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell("Contact No.", getUtilityPartyValue("utilityMaker", "Contact"))}
+          ${renderPatentOfficialCell("Email Address (Required)", getUtilityPartyValue("utilityMaker", "Email"))}
+          ${renderPatentOfficialCell("Nationality", getUtilityPartyValue("utilityMaker", "Nationality"))}
+        </div>
+        <div class="patent-official-note-line">At least one Maker is mandatory. To add more makers, please use IPOPHL Form 110 - Supplemental Sheet</div>
+
+        ${renderPatentOfficialSectionBar("RESIDENT AGENT / AUTHORIZED REPRESENTATIVE", "If supplied, all correspondences will be sent to this contact")}
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Agent Number (if available)", wizardData.utilityAgentNumber)}
+          ${renderPatentOfficialCell("Company Name (The law firm, if applicable)", wizardData.utilityAgentOrganization)}
+        </div>
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Position", wizardData.utilityAgentPosition)}
+          ${renderPatentOfficialCell("Sex", agentSexMarkup, {
+            raw: true,
+            valueClass: "patent-official-cell__value--choices",
+          })}
+        </div>
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell("Last Name", wizardData.utilityAgentLastName)}
+          ${renderPatentOfficialCell("First Name", wizardData.utilityAgentFirstName)}
+          ${renderPatentOfficialCell("Middle Name", wizardData.utilityAgentMiddleName)}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Address (Complete street info, village, subdivision, barangay)", wizardData.utilityAgentAddress)}
+        </div>
+        <div class="patent-official-row patent-official-row--four">
+          ${renderPatentOfficialCell("Town / City", wizardData.utilityAgentTown)}
+          ${renderPatentOfficialCell("Province / State", wizardData.utilityAgentProvince)}
+          ${renderPatentOfficialCell("Zip Code", wizardData.utilityAgentZip)}
+          ${renderPatentOfficialCell("Country of Residence", wizardData.utilityAgentCountry)}
+        </div>
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell("Contact No.", wizardData.utilityAgentContact)}
+          ${renderPatentOfficialCell("Email Address (Required)", wizardData.utilityAgentEmail)}
+          ${renderPatentOfficialCell("Nationality", wizardData.utilityAgentNationality)}
+        </div>
+        <div class="patent-official-note-line">Agent or authorized representative must inform the office of any changes in the contact information.</div>
+
+        ${renderGuidedOfficialFooter(
+          "IPOPHL Form 200",
+          "Utility Model Registration Request",
+          1,
+        )}
+      </div>
+    </div>
+  `;
+}
+
+function renderUtilityFormSheetPage2() {
+  const selectedItems = new Set(getWizardArray("utilityAccompanyingItems"));
+  const sheetCounts = {
+    request: wizardData.utilityRequestSheets || "",
+    description: wizardData.utilityDescriptionSheets || "",
+    claims: wizardData.utilityClaimsSheets || "",
+    abstract: wizardData.utilityAbstractSheets || "",
+    drawings: wizardData.utilityDrawingsSheets || "",
+    printout: wizardData.utilitySequencePrintoutSheets || "",
+    electronic: wizardData.utilitySequenceElectronicSheets || "",
+  };
+  const totalSheets = Object.values(sheetCounts)
+    .map((value) => Number.parseInt(value || "0", 10) || 0)
+    .reduce((sum, value) => sum + value, 0);
+  const mailingPreference = wizardData.certificateDelivery || "pickup";
+  const applicantPrintedName =
+    wizardData.signaturePrintedName || getPartyPrintedName("utilityApplicant");
+
+  return `
+    <div class="patent-paper-wrap patent-paper-wrap--official">
+      <div class="patent-paper patent-paper--official patent-paper--official-page2">
+        <div class="patent-official-page-head">
+          <span class="patent-official-page-head__form">UTILITY MODEL REGISTRATION REQUEST</span>
+          <span>IPOPHL Form 200</span>
+        </div>
+
+        ${renderPatentOfficialSectionBar("CHECKLIST", "To be filled up by Applicant")}
+        <div class="patent-official-checklist-grid">
+          <div class="patent-official-checklist-col">
+            <div class="patent-official-checklist-note">This application contains the number of sheets:</div>
+            ${renderPatentChecklistSheetRow("1. Request", sheetCounts.request)}
+            ${renderPatentChecklistSheetRow("2. Description", sheetCounts.description)}
+            ${renderPatentChecklistSheetRow("3. Claims", sheetCounts.claims)}
+            ${renderPatentChecklistSheetRow("4. Abstract", sheetCounts.abstract)}
+            ${renderPatentChecklistSheetRow("5. Drawing/s", sheetCounts.drawings)}
+            <div class="patent-official-checklist-row">
+              <span>6. Sequence Listings:</span>
+              <span class="patent-official-checklist-row__box"></span>
+              <span></span>
+            </div>
+            ${renderPatentChecklistSheetRow("Print-out", sheetCounts.printout)}
+            ${renderPatentChecklistSheetRow("Electronic copy (PDF)", sheetCounts.electronic)}
+            <div class="patent-official-checklist-total">
+              <span>TOTAL</span>
+              <span class="patent-official-checklist-row__box">${totalSheets || ""}</span>
+              <span>sheets</span>
+            </div>
+          </div>
+
+          <div class="patent-official-checklist-col patent-official-checklist-col--attachments">
+            <div class="patent-official-checklist-note">This application as filed is accompanied by the items checked below:</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Separate notarized power of attorney", selectedItems.has("notarized-poa"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Copy of general power of attorney", selectedItems.has("general-poa"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Priority document/s (see Priority Claim)", selectedItems.has("priority-docs"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Deed of assignment", selectedItems.has("deed-assignment"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Cheques for the payment of fees", selectedItems.has("payment-fees"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Physical data carrier containing Sequence Listing in PDF OCR", selectedItems.has("sequence-carrier"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Statement of compliance to requirements of Free and Prior Informed Consent of Indigenous Cultural Community", selectedItems.has("free-prior-informed-consent"))}</div>
+
+            <div class="patent-official-checklist-subtitle">For PCT Applications</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Amendments", selectedItems.has("pct-amendments"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Under PCT Article 19", selectedItems.has("pct-article-19"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Under PCT Article 34", selectedItems.has("pct-article-34"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("International Search Report", selectedItems.has("pct-search-report"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("International Preliminary Examination", selectedItems.has("pct-prelim-exam"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("POA / ARA", selectedItems.has("pct-poa-ara"))}</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("PCT/IB/304, if applicable", selectedItems.has("pct-ib-304"))}</div>
+
+            <div class="patent-official-checklist-subtitle">For Divisional Applications</div>
+            <div class="patent-official-check-item">${renderPatentOfficialMark("Certified true copy of the parent application, if applicable", selectedItems.has("divisional-certified-copy"))}</div>
+
+            <div class="patent-official-checklist-subtitle">Other document/s (please specify)</div>
+            <div class="patent-official-question-detail">${escapeHtml(wizardData.utilityOtherDocuments || " ")}</div>
+          </div>
+        </div>
+
+        <div class="patent-official-inline-copy">
+          Figure number <span class="patent-inline-box">${escapeHtml(wizardData.utilityFigureNumber || "")}</span> of the drawing (if any) is suggested to accompany the abstract for publication.
+        </div>
+        <div class="patent-official-inline-copy">
+          <strong>Total Number of Claims:</strong> <span class="patent-inline-box">${escapeHtml(wizardData.utilityClaimsTotal || "")}</span>
+        </div>
+        <div class="patent-official-inline-copy">If the Application for Utility Model is granted, Certificate of Registration to be:</div>
+        <div class="patent-official-choices-line">
+          ${renderPatentOfficialMark("Pickup at IPOPHL", mailingPreference === "pickup", { round: true })}
+          ${renderPatentOfficialMark("Mail to Applicant", mailingPreference === "applicant-mail", { round: true })}
+          ${renderPatentOfficialMark("Mail to Agent / Authorized Representative", mailingPreference === "agent-mail", { round: true })}
+        </div>
+        <div class="patent-official-note-line">Mailings may be subject to additional mailing fees.</div>
+
+        ${renderPatentOfficialSectionBar("ADDITIONAL INFORMATION", "Mandatory")}
+        <div class="patent-official-question-block">
+          <div class="patent-official-question-title"><span>1.</span><span>The subject matter of the application consists of, or relates to, biological materials and/or genetic resources. (RA 10055; EO 247)</span></div>
+          <div class="patent-official-question-meta">${renderPatentOfficialYesNo(wizardData.biologicalMaterial || "no")}</div>
+          <div class="patent-official-question-detail">${escapeHtml(wizardData.biologicalMaterialDetails || " ")}</div>
+        </div>
+        <div class="patent-official-question-block">
+          <div class="patent-official-question-title"><span>2.</span><span>The subject matter of the application consists of, or relates to, traditional knowledge. (RA 10055)</span></div>
+          <div class="patent-official-question-meta">${renderPatentOfficialYesNo(wizardData.traditionalKnowledge || "no")}</div>
+          <div class="patent-official-question-detail">${escapeHtml(wizardData.traditionalKnowledgeDetails || " ")}</div>
+        </div>
+        <div class="patent-official-question-block">
+          <div class="patent-official-question-title"><span>3.</span><span>The subject matter of the application consists of, or relates to, Indigenous Knowledge Systems and Practices. (RA 10055; IPOPHL-NCIP J.A.O. No. 1, 2016)</span></div>
+          <div class="patent-official-question-meta">${renderPatentOfficialYesNo(wizardData.indigenousKnowledge || "no")}</div>
+          <div class="patent-official-question-detail">${escapeHtml(wizardData.indigenousKnowledgeDetails || " ")}</div>
+        </div>
+
+        ${renderPatentOfficialSectionBar('IPOPHL PRIVACY STATEMENT AS PER RA 10173 ALSO KNOWN AS "DATA PRIVACY ACT OF 2012" AND SIGNATURE')}
+        <div class="patent-official-signature-grid">
+          <div class="patent-official-signature-panel">
+            <div class="patent-official-signature-choice">
+              ${renderPatentOfficialMark("Agree", (wizardData.privacyAgreement || "agree") === "agree", { round: true })}
+              ${renderPatentOfficialMark("Disagree", wizardData.privacyAgreement === "disagree", { round: true })}
+            </div>
+            <p>By ticking the AGREE box and affixing my signature to the right, I understand that I am giving consent for the collection, storage, sharing and other necessary processing of the personal information contained in this application, freely and voluntarily, to the Intellectual Property Office of the Philippines (IPOPHL) and its partners, in the exercise of its mandate as the lead government agency for the protection of IP rights and in compliance with the provisions of RA 10173, also known as the Data Privacy Act of 2012.</p>
+          </div>
+          <div class="patent-official-signature-panel patent-official-signature-panel--center">
+            <p>I declare that all the information provided above are true and correct to the best of my knowledge.</p>
+            <div class="patent-official-sign-line"></div>
+            <div class="patent-official-sign-caption">SIGNATURE OVER PRINTED NAME</div>
+            <div class="patent-official-sign-name">${escapeHtml(applicantPrintedName || " ")}</div>
+          </div>
+        </div>
+
+        <div class="patent-official-disclaimer">
+          NOTE: Submission of this Application Form and Payment of the Filing Fees do not mean that the application process is already complete. The application review process involves several stages and IPOPHL may request additional supporting documents, as needed, during said stages. This application is subject to the periods prior to the publication prescribed, if any, in the IP Code and international treaties to which the Philippines is a signatory. An application shall be deemed complete only upon completion of all stages and requirements, and payment of all required fees.
+        </div>
+
+        ${renderGuidedOfficialFooter(
+          "IPOPHL Form 200",
+          "Utility Model Registration Request",
+          2,
+        )}
+      </div>
+    </div>
+  `;
+}
+
+function captureUtilityGoogleData() {
+  const currentUser = getCurrentUser();
+
+  wizardData.utilityApplicationRoute =
+    document.querySelector('input[name="utilityApplicationRoute"]:checked')?.value ||
+    wizardData.utilityApplicationRoute ||
+    "direct";
+  wizardData.utilityPriorityClaim =
+    document.querySelector('input[name="utilityPriorityClaim"]:checked')?.value ||
+    wizardData.utilityPriorityClaim ||
+    (hasUtilityPriorityClaim() ? "yes" : "no");
+  wizardData.utilityApplicantType =
+    document.querySelector('input[name="utilityApplicantType"]:checked')?.value ||
+    wizardData.utilityApplicantType ||
+    "individual";
+  wizardData.utilityEntityStatus =
+    document.querySelector('input[name="utilityEntityStatus"]:checked')?.value ||
+    wizardData.utilityEntityStatus ||
+    "small";
+  wizardData.utilityApplicantSex =
+    document.querySelector('input[name="utilityApplicantSex"]:checked')?.value ||
+    wizardData.utilityApplicantSex ||
+    "";
+  wizardData.utilityApplicantIsMaker =
+    document.querySelector('input[name="utilityApplicantIsMaker"]:checked')?.value ||
+    wizardData.utilityApplicantIsMaker ||
+    "no";
+  wizardData.utilityMakerSex =
+    document.querySelector('input[name="utilityMakerSex"]:checked')?.value ||
+    wizardData.utilityMakerSex ||
+    "";
+  wizardData.utilityAgentSex =
+    document.querySelector('input[name="utilityAgentSex"]:checked')?.value ||
+    wizardData.utilityAgentSex ||
+    "";
+  wizardData.utilityDivisionalParentNo =
+    document.getElementById("utility-divisional-parent-no")?.value ||
+    wizardData.utilityDivisionalParentNo ||
+    "";
+  wizardData.utilityDivisionalParentDate =
+    document.getElementById("utility-divisional-parent-date")?.value ||
+    wizardData.utilityDivisionalParentDate ||
+    "";
+  wizardData.utilityPctApplicationNo =
+    document.getElementById("utility-pct-application-no")?.value ||
+    wizardData.utilityPctApplicationNo ||
+    "";
+  wizardData.utilityPctFilingDate =
+    document.getElementById("utility-pct-filing-date")?.value ||
+    wizardData.utilityPctFilingDate ||
+    "";
+  wizardData.utilityPctPublicationNo =
+    document.getElementById("utility-pct-publication-no")?.value ||
+    wizardData.utilityPctPublicationNo ||
+    "";
+  wizardData.utilityPctPublicationDate =
+    document.getElementById("utility-pct-publication-date")?.value ||
+    wizardData.utilityPctPublicationDate ||
+    "";
+  wizardData.utilityPriorityNumber =
+    document.getElementById("utility-priority-number")?.value ||
+    wizardData.utilityPriorityNumber ||
+    "";
+  wizardData.utilityPriorityDate =
+    document.getElementById("utility-priority-date")?.value ||
+    wizardData.utilityPriorityDate ||
+    "";
+  wizardData.utilityPriorityCountry =
+    document.getElementById("utility-priority-country")?.value ||
+    wizardData.utilityPriorityCountry ||
+    "";
+  wizardData.utilityPriorityCertifiedCopy =
+    document.getElementById("utility-priority-certified")?.value ||
+    wizardData.utilityPriorityCertifiedCopy ||
+    "";
+  wizardData.utilityAgentNumber =
+    document.getElementById("utility-agent-number")?.value ||
+    wizardData.utilityAgentNumber ||
+    "";
+  wizardData.certificateDelivery =
+    document.querySelector('input[name="utilityCertificateDelivery"]:checked')?.value ||
+    wizardData.certificateDelivery ||
+    "pickup";
+  wizardData.utilityCertificateDelivery = wizardData.certificateDelivery;
+  wizardData.utilityAccompanyingItems =
+    getCheckedValuesByName("utilityAccompanyingItems");
+  wizardData.biologicalMaterial =
+    document.querySelector('input[name="utilityBiologicalMaterial"]:checked')?.value ||
+    wizardData.biologicalMaterial ||
+    "no";
+  wizardData.utilityBiologicalMaterial = wizardData.biologicalMaterial;
+  wizardData.traditionalKnowledge =
+    document.querySelector('input[name="utilityTraditionalKnowledge"]:checked')?.value ||
+    wizardData.traditionalKnowledge ||
+    "no";
+  wizardData.utilityTraditionalKnowledge = wizardData.traditionalKnowledge;
+  wizardData.indigenousKnowledge =
+    document.querySelector('input[name="utilityIndigenousKnowledge"]:checked')?.value ||
+    wizardData.indigenousKnowledge ||
+    "no";
+  wizardData.utilityIndigenousKnowledge = wizardData.indigenousKnowledge;
+  wizardData.privacyAgreement =
+    document.querySelector('input[name="utilityPrivacyAgreement"]:checked')?.value ||
+    wizardData.privacyAgreement ||
+    "agree";
+  wizardData.utilityPrivacyAgreement = wizardData.privacyAgreement;
+
+  [
+    ["utilityApplicantOrganization", "utility-applicant-organization"],
+    ["utilityApplicantPosition", "utility-applicant-position"],
+    ["utilityApplicantLastName", "utility-applicant-last-name"],
+    ["utilityApplicantFirstName", "utility-applicant-first-name"],
+    ["utilityApplicantMiddleName", "utility-applicant-middle-name"],
+    ["utilityApplicantAddress", "utility-applicant-address"],
+    ["utilityApplicantTown", "utility-applicant-town"],
+    ["utilityApplicantProvince", "utility-applicant-province"],
+    ["utilityApplicantZip", "utility-applicant-zip"],
+    ["utilityApplicantCountry", "utility-applicant-country"],
+    ["utilityApplicantContact", "utility-applicant-contact"],
+    ["utilityApplicantEmail", "utility-applicant-email"],
+    ["utilityApplicantNationality", "utility-applicant-nationality"],
+    ["utilityMakerOrganization", "utility-maker-organization"],
+    ["utilityMakerPosition", "utility-maker-position"],
+    ["utilityMakerLastName", "utility-maker-last-name"],
+    ["utilityMakerFirstName", "utility-maker-first-name"],
+    ["utilityMakerMiddleName", "utility-maker-middle-name"],
+    ["utilityMakerAddress", "utility-maker-address"],
+    ["utilityMakerTown", "utility-maker-town"],
+    ["utilityMakerProvince", "utility-maker-province"],
+    ["utilityMakerZip", "utility-maker-zip"],
+    ["utilityMakerCountry", "utility-maker-country"],
+    ["utilityMakerContact", "utility-maker-contact"],
+    ["utilityMakerEmail", "utility-maker-email"],
+    ["utilityMakerNationality", "utility-maker-nationality"],
+    ["utilityAgentOrganization", "utility-agent-organization"],
+    ["utilityAgentPosition", "utility-agent-position"],
+    ["utilityAgentLastName", "utility-agent-last-name"],
+    ["utilityAgentFirstName", "utility-agent-first-name"],
+    ["utilityAgentMiddleName", "utility-agent-middle-name"],
+    ["utilityAgentAddress", "utility-agent-address"],
+    ["utilityAgentTown", "utility-agent-town"],
+    ["utilityAgentProvince", "utility-agent-province"],
+    ["utilityAgentZip", "utility-agent-zip"],
+    ["utilityAgentCountry", "utility-agent-country"],
+    ["utilityAgentContact", "utility-agent-contact"],
+    ["utilityAgentEmail", "utility-agent-email"],
+    ["utilityAgentNationality", "utility-agent-nationality"],
+    ["utilityRequestSheets", "utility-request-sheets"],
+    ["utilityDescriptionSheets", "utility-description-sheets"],
+    ["utilityClaimsSheets", "utility-claims-sheets"],
+    ["utilityAbstractSheets", "utility-abstract-sheets"],
+    ["utilityDrawingsSheets", "utility-drawings-sheets"],
+    ["utilitySequencePrintoutSheets", "utility-sequence-printout-sheets"],
+    ["utilitySequenceElectronicSheets", "utility-sequence-electronic-sheets"],
+    ["utilityFigureNumber", "utility-figure-number"],
+    ["utilityClaimsTotal", "utility-claims-total"],
+    ["utilityOtherDocuments", "utility-other-documents"],
+    ["biologicalMaterialDetails", "utility-biological-details"],
+    ["traditionalKnowledgeDetails", "utility-traditional-details"],
+    ["indigenousKnowledgeDetails", "utility-indigenous-details"],
+  ].forEach(([key, id]) => {
+    wizardData[key] =
+      document.getElementById(id)?.value || wizardData[key] || "";
+  });
+
+  wizardData.title =
+    document.getElementById("utility-title")?.value || wizardData.title || "";
+  wizardData.signaturePrintedName =
+    document.getElementById("utility-signature-name")?.value ||
+    wizardData.signaturePrintedName ||
+    "";
+
+  wizardData.utilityApplicantCountry =
+    wizardData.utilityApplicantCountry || "Philippines";
+  wizardData.utilityMakerCountry = wizardData.utilityMakerCountry || "Philippines";
+  wizardData.utilityAgentCountry = wizardData.utilityAgentCountry || "Philippines";
+  wizardData.field = wizardData.field || "";
+  wizardData.drawingsCount =
+    wizardData.utilityDrawingsSheets || wizardData.drawingsCount || "";
+  wizardData.claimsCount =
+    wizardData.utilityClaimsTotal || wizardData.claimsCount || "";
+  wizardData.figureNumber =
+    wizardData.utilityFigureNumber || wizardData.figureNumber || "";
+  wizardData.utilityNaturePurpose =
+    wizardData.utilityNaturePurpose ||
+    wizardData.utilityOtherDocuments ||
+    wizardData.title ||
+    "";
+  wizardData.desc =
+    wizardData.desc || wizardData.utilityOtherDocuments || wizardData.title || "";
+  wizardData.claims =
+    wizardData.claims || wizardData.utilityClaimsTotal || "";
+  wizardData.abstract = wizardData.abstract || wizardData.title || "";
+
+  wizardData.name =
+    getPartyPrintedName("utilityApplicant") || currentUser.name || "Applicant";
+  wizardData.email = wizardData.utilityApplicantEmail || currentUser.email || "";
+  wizardData.contact = wizardData.utilityApplicantContact || "";
+  wizardData.dept =
+    wizardData.utilityApplicantOrganization ||
+    currentUser.dept ||
+    "Utility Model Filing";
+  wizardData.description =
+    wizardData.utilityOtherDocuments ||
+    wizardData.utilityNaturePurpose ||
+    wizardData.title ||
+    "";
+  wizardData.signaturePrintedName =
+    wizardData.signaturePrintedName || wizardData.name;
+
+  syncRequirementUploadsToFiles("utility");
+}
+
+function renderIndustrialEditorHeader(title, subtitle) {
+  return renderGuidedEditorHeader({
+    title,
+    subtitle,
+    officeFields: [
+      { label: "Application No.", id: "industrial-office-app-no" },
+      { label: "Date Received", id: "industrial-office-date-received" },
+      { label: "Date Mailed", id: "industrial-office-date-mailed" },
+      { label: "Form Tag", id: "industrial-office-form-tag", value: "IPOPHL Form 300" },
+    ],
+  });
+}
+
+function getIndustrialFormSteps() {
+  return [
+    "Route & Applicant",
+    "Designer & Design Details",
+    "Uploads & Representations",
+    "Final Form 300 Preview",
+  ];
+}
+
+function getIndustrialProgressPercent() {
+  return Math.max(25, Math.min(100, currentWizardStep * 25));
+}
+
+function renderIndustrialGoogleForm(
+  backTarget = "filing-hub",
+  backLabel = "Filing Hub",
+) {
+  const steps = getIndustrialFormSteps();
+  const activeStepTitle = steps[currentWizardStep - 1] || steps[0];
+
+  return `
+    ${renderBackNav(backTarget, backLabel)}
+    <div class="patent-gform-shell">
+      <div class="patent-gform-header">
+        <div class="patent-gform-header-bar" style="background:linear-gradient(135deg, #ec4899, #be185d);"></div>
+        <div class="patent-gform-card patent-gform-card--hero">
+          <span class="patent-gform-kicker">IPOPHL FORM 300</span>
+          <h1>Fillable Industrial Design Form</h1>
+          <p>Complete the Industrial Design application online, then review a Form 300-style preview before submission.</p>
+          <div class="patent-gform-meta">
+            <span><i class="fa-solid fa-pen-nib"></i> 4 guided sections</span>
+            <span><i class="fa-solid fa-file-lines"></i> 2-page office preview</span>
+            <span><i class="fa-solid fa-building-shield"></i> Bureau of Patents layout</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="patent-gform-layout">
+        <div class="patent-gform-main">
+          <div class="patent-step-strip">
+            ${steps
+              .map(
+                (step, index) => `
+                  <div class="patent-step-chip ${index + 1 === currentWizardStep ? "active" : ""} ${index + 1 < currentWizardStep ? "done" : ""}">
+                    <span class="patent-step-chip__num">${index + 1}</span>
+                    <span class="patent-step-chip__label">${step}</span>
+                  </div>
+                `,
+              )
+              .join("")}
+          </div>
+
+          ${renderIndustrialGoogleStep()}
+
+          <div class="patent-gform-actions">
+            <div class="patent-gform-actions__left">
+              ${
+                currentWizardStep > 1
+                  ? `<button class="btn btn-secondary" onclick="prevWizardStep()"><i class="fa-solid fa-arrow-left"></i> Previous</button>`
+                  : ""
+              }
+            </div>
+            <div class="patent-gform-actions__right">
+              <button class="btn btn-outline-navy" onclick="saveFormDraft()"><i class="fa-solid fa-floppy-disk"></i> Save Draft</button>
+              ${
+                currentWizardStep < 4
+                  ? `<button class="btn btn-primary" onclick="nextWizardStep()">Next Section <i class="fa-solid fa-arrow-right"></i></button>`
+                  : `<button class="btn btn-success" onclick="submitForm()">Submit Industrial Design Form <i class="fa-solid fa-paper-plane"></i></button>`
+              }
+            </div>
+          </div>
+        </div>
+
+        <aside class="patent-gform-sidebar">
+          <div class="patent-gform-card">
+            <span class="patent-gform-side-label">Current Section</span>
+            <h3>${activeStepTitle}</h3>
+            <div class="patent-progress-bar">
+              <span style="width:${getIndustrialProgressPercent()}%; background:linear-gradient(135deg, #ec4899, #be185d);"></span>
+            </div>
+            <p>Step ${currentWizardStep} of 4. The last step renders your completed Form 300-style preview.</p>
+          </div>
+
+          <div class="patent-gform-card">
+            <span class="patent-gform-side-label">How This Works</span>
+            <ul class="patent-gform-note-list">
+              <li>The guided fields follow IPOPHL’s published industrial design filing requirements.</li>
+              <li>The preview focuses on applicant, designer, design specification, claim, and representation details.</li>
+              <li>Required uploads still need to be attached before submission is allowed.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  `;
+}
+
+function renderIndustrialGoogleStep() {
+  if (currentWizardStep === 1) return renderIndustrialRouteApplicantStep();
+  if (currentWizardStep === 2) return renderIndustrialDesignerDetailsStep();
+  if (currentWizardStep === 3) return renderIndustrialUploadsStep();
+  return renderIndustrialPreviewStep();
+}
+
+function renderIndustrialRouteApplicantStep() {
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 1</span>
+      <h2>Filing Route and Applicant</h2>
+      <p>Fill the filing route and applicant block that will appear on the Form 300 preview.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        ${renderIndustrialEditorHeader("Industrial Design Application", "Editable filing route and applicant details based on IPOPHL Form 300.")}
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">1. Filing Route</div>
+
+          <div class="patent-editor-inline-group">
+            <span class="patent-editor-inline-group__label">Application Route</span>
+            <div class="patent-choice-grid patent-choice-grid--three">
+              ${renderPatentChoice("industrialApplicationRoute", "direct", "Direct Filing")}
+              ${renderPatentChoice("industrialApplicationRoute", "priority", "With Claim of Priority")}
+              ${renderPatentChoice("industrialApplicationRoute", "divisional", "Divisional")}
+            </div>
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Priority Number", "industrial-priority-number", wizardData.industrialPriorityNumber, { placeholder: "If claiming priority" })}
+            ${renderPatentEditorInput("Priority Filing Date", "industrial-priority-date", wizardData.industrialPriorityDate, { type: "date" })}
+            ${renderPatentEditorInput("Priority Country", "industrial-priority-country", wizardData.industrialPriorityCountry, { placeholder: "Country of earlier filing" })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">2. Applicant Profile</div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Type of Applicant</span>
+              <div class="patent-choice-grid">
+                ${renderPatentChoice("industrialApplicantType", "individual", "Individual")}
+                ${renderPatentChoice("industrialApplicantType", "company", "Company")}
+                ${renderPatentChoice("industrialApplicantType", "school", "School")}
+                ${renderPatentChoice("industrialApplicantType", "government", "Government")}
+              </div>
+            </div>
+            <div class="patent-editor-inline-group" style="margin:0;">
+              <span class="patent-editor-inline-group__label">Entity Size</span>
+              <div class="patent-choice-grid patent-choice-grid--two">
+                ${renderPatentChoice("industrialEntityStatus", "small", "Small")}
+                ${renderPatentChoice("industrialEntityStatus", "big", "Big")}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${renderGuidedPartyEditorSection({
+          title: "3. Applicant Information",
+          idBase: "industrial-applicant",
+          keyBase: "industrialApplicant",
+          organizationLabel: "Company / School / Government Office",
+          requiredName: true,
+          requiredEmail: true,
+        })}
+      </div>
+    </div>
+  `;
+}
+
+function renderIndustrialDesignerDetailsStep() {
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 2</span>
+      <h2>Designer and Design Details</h2>
+      <p>Complete the designer, representative, and design specification sections for the industrial design filing packet.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        ${renderGuidedPartyEditorSection({
+          title: "4. Designer Information",
+          idBase: "industrial-designer",
+          keyBase: "industrialDesigner",
+          organizationLabel: "Institution / Department",
+          requiredName: true,
+        })}
+
+        ${renderGuidedPartyEditorSection({
+          title: "5. Agent / Representative",
+          idBase: "industrial-agent",
+          keyBase: "industrialAgent",
+          organizationLabel: "Law Firm / Representative Office",
+        })}
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">6. Industrial Design Specification</div>
+
+          <div class="patent-editor-grid patent-editor-grid--two">
+            ${renderPatentEditorInput("Title of Industrial Design", "industrial-title", wizardData.title, { placeholder: "Enter the exact design title", required: true })}
+            ${renderPatentEditorInput("Article / Product Name", "industrial-article-name", wizardData.industrialArticleName, { placeholder: "Product embodying the design", required: true })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorSelect("Product Category", "industrial-product-category", wizardData.prodcat || "", [
+              { value: "", label: "Select category" },
+              { value: "Furniture", label: "Furniture" },
+              { value: "Packaging", label: "Packaging" },
+              { value: "Tools & Equipment", label: "Tools & Equipment" },
+              { value: "Fashion & Accessories", label: "Fashion & Accessories" },
+              { value: "Household Items", label: "Household Items" },
+              { value: "Electronics Housing", label: "Electronics Housing" },
+              { value: "Transportation", label: "Transportation" },
+              { value: "Other", label: "Other" },
+            ], { required: true })}
+            ${renderPatentEditorSelect("Design Type", "industrial-design-type", wizardData.designtype || "", [
+              { value: "", label: "Select design type" },
+              { value: "3D (Shape/Form)", label: "3D (Shape/Form)" },
+              { value: "2D (Pattern/Lines/Color)", label: "2D (Pattern/Lines/Color)" },
+              { value: "Combination (3D + 2D)", label: "Combination (3D + 2D)" },
+            ], { required: true })}
+            ${renderPatentEditorInput("Date Created", "industrial-date-created", wizardData.industrialDateCreated, { type: "date" })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Brief Explanation of the Drawings / Views", "industrial-views-explanation", wizardData.industrialViewsExplanation, { placeholder: "Explain the perspective, front, rear, side, top, bottom, or plan views submitted.", fullWidth: true, required: true })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Characteristic Features of the Design", "industrial-characteristic-features", wizardData.industrialCharacteristicFeatures, { placeholder: "Describe the distinguishing ornamental features of the design.", fullWidth: true })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Description of Design", "industrial-description", wizardData.desc, { placeholder: "Provide the written specification or overall aesthetic description of the design.", fullWidth: true, required: true })}
+          </div>
+
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Omnibus Claim", "industrial-claim", wizardData.industrialClaim || 'I claim the new and ornamental design for the article substantially as shown and described.', { placeholder: "State the omnibus claim for the industrial design.", fullWidth: true, required: true })}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderIndustrialUploadsStep() {
+  const uploadedCount = getUploadedRequiredCount("industrial", wizardData);
+  const totalRequired = getRequiredDocumentCount("industrial");
+
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 3</span>
+      <h2>Uploads and Representations</h2>
+      <p>Attach the design drawings and finalize the representation counts that will appear in your filing packet.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      <div class="patent-editor-sheet">
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">7. Representation Summary</div>
+          <div class="patent-editor-grid patent-editor-grid--three">
+            ${renderPatentEditorInput("Number of Views", "industrial-views-count", wizardData.industrialViewsCount, { placeholder: "e.g. 7" })}
+            ${renderPatentEditorInput("Number of Embodiments", "industrial-embodiments-count", wizardData.industrialEmbodimentsCount, { placeholder: "Optional" })}
+            ${renderPatentEditorInput("Printed Name for Signature", "industrial-signature-name", wizardData.signaturePrintedName || getPartyPrintedName("industrialApplicant"), { placeholder: "Defaults to applicant name" })}
+          </div>
+          <div class="patent-editor-grid patent-editor-grid--one">
+            ${renderPatentEditorTextarea("Internal Notes / Remarks", "industrial-supporting-notes", wizardData.supportingNotes, { placeholder: "Optional notes for the design filing packet.", fullWidth: true })}
+          </div>
+        </div>
+
+        <div class="patent-editor-section">
+          <div class="patent-paper__section-title">8. Required Uploads</div>
+          <p class="patent-gform-section-copy" style="margin-top:0;">${uploadedCount} of ${totalRequired} required documents uploaded.</p>
+          <div style="margin-top:18px;">${renderRequirementChecklistPanel("industrial")}</div>
+          <div style="margin-top:24px;">${renderDynamicRequirementUploaders("industrial")}</div>
+          <div id="uploadStatus" style="margin-top:24px;">${uploadedCount > 0 ? renderUploadedFiles() : ""}</div>
+          <div style="margin-top:24px;">${renderConditionalPaymentUploadPanel(wizardData, { infoOnly: true })}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderIndustrialPreviewStep() {
+  return `
+    <div class="patent-gform-card">
+      <span class="patent-gform-kicker">Section 4</span>
+      <h2>Final Form 300 Preview</h2>
+      <p>The preview below composes your industrial design submission into a paper-style layout inspired by the IPOPHL Form 300 filing sheet.</p>
+    </div>
+
+    <div class="patent-gform-card patent-gform-card--sheet">
+      ${renderIndustrialFormSheetBundle()}
+    </div>
+
+    <div class="patent-gform-card">
+      <h3>Submission Summary</h3>
+      ${renderSimpleGuidedSummary([
+        { label: "Applicant", value: getPartyPrintedName("industrialApplicant") },
+        { label: "Designer", value: getPartyPrintedName("industrialDesigner") },
+        { label: "Title", value: wizardData.title },
+        { label: "Article / Product", value: wizardData.industrialArticleName },
+        { label: "Uploaded Requirements", value: `${getUploadedRequiredCount("industrial", wizardData)} / ${getRequiredDocumentCount("industrial")}` },
+      ])}
+    </div>
+  `;
+}
+
+function renderIndustrialFormSheetBundle() {
+  return `
+    <div class="patent-paper-stack">
+      ${renderIndustrialFormSheetPage1()}
+      ${renderIndustrialFormSheetPage2()}
+    </div>
+  `;
+}
+
+function renderIndustrialFormSheetPage1() {
+  const route = wizardData.industrialApplicationRoute || "direct";
+  const applicantType = wizardData.industrialApplicantType || "individual";
+  const entityStatus = wizardData.industrialEntityStatus || "small";
+
+  return `
+    <div class="patent-paper-wrap patent-paper-wrap--official">
+      <div class="patent-paper patent-paper--official">
+        ${renderGuidedOfficialHeader("IPOPHL Form 300", "INDUSTRIAL DESIGN APPLICATION")}
+
+        <div class="patent-official-route">
+          ${renderPatentOfficialMark("Direct", route === "direct")}
+          ${renderPatentOfficialMark("With Claim of Priority", route === "priority")}
+          ${renderPatentOfficialMark("Divisional", route === "divisional")}
+          ${renderPatentOfficialMark("Small Entity", entityStatus === "small")}
+          ${renderPatentOfficialMark("Big Entity", entityStatus === "big")}
+        </div>
+
+        ${renderPatentOfficialSectionBar("DESIGN TITLE")}
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Title of Industrial Design", wizardData.title)}
+        </div>
+
+        ${renderPatentOfficialSectionBar("FILING ROUTE DETAILS")}
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell(
+            "Type of Applicant",
+            applicantType === "company"
+              ? "Company"
+              : applicantType === "school"
+                ? "School"
+                : applicantType === "government"
+                  ? "Government"
+                  : "Individual",
+          )}
+          ${renderPatentOfficialCell(
+            "Entity Size",
+            entityStatus === "big" ? "Big" : "Small",
+          )}
+          ${renderPatentOfficialCell("Priority Country", wizardData.industrialPriorityCountry)}
+        </div>
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Priority Number", wizardData.industrialPriorityNumber)}
+          ${renderPatentOfficialCell("Priority Filing Date", formatPatentOfficialDate(wizardData.industrialPriorityDate))}
+        </div>
+
+        ${renderGuidedPartyOfficialSection(
+          "APPLICANT INFORMATION",
+          "industrialApplicant",
+          "Company / School / Government Office",
+        )}
+        ${renderGuidedPartyOfficialSection(
+          "DESIGNER INFORMATION",
+          "industrialDesigner",
+          "Institution / Department",
+        )}
+
+        ${renderGuidedOfficialFooter(
+          "IPOPHL Form 300",
+          "Industrial Design Application",
+          1,
+        )}
+      </div>
+    </div>
+  `;
+}
+
+function renderIndustrialFormSheetPage2() {
+  return `
+    <div class="patent-paper-wrap patent-paper-wrap--official">
+      <div class="patent-paper patent-paper--official patent-paper--official-page2">
+        <div class="patent-official-page-head">
+          <span class="patent-official-page-head__form">INDUSTRIAL DESIGN APPLICATION - SPECIFICATION SHEET</span>
+          <span>IPOPHL Form 300</span>
+        </div>
+
+        ${renderGuidedPartyOfficialSection(
+          "AGENT / REPRESENTATIVE",
+          "industrialAgent",
+          "Law Firm / Representative Office",
+        )}
+
+        ${renderPatentOfficialSectionBar("DESIGN SPECIFICATION")}
+        <div class="patent-official-row patent-official-row--three">
+          ${renderPatentOfficialCell("Article / Product", wizardData.industrialArticleName)}
+          ${renderPatentOfficialCell("Product Category", wizardData.prodcat)}
+          ${renderPatentOfficialCell("Design Type", wizardData.designtype)}
+        </div>
+        <div class="patent-official-row patent-official-row--two">
+          ${renderPatentOfficialCell("Date Created", formatPatentOfficialDate(wizardData.industrialDateCreated))}
+          ${renderPatentOfficialCell("Number of Views", wizardData.industrialViewsCount)}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Brief Explanation of Drawings / Views", wizardData.industrialViewsExplanation)}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Characteristic Features", wizardData.industrialCharacteristicFeatures)}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Description of Design", wizardData.desc)}
+        </div>
+        <div class="patent-official-row patent-official-row--one">
+          ${renderPatentOfficialCell("Omnibus Claim", wizardData.industrialClaim)}
+        </div>
+
+        ${renderPatentOfficialSectionBar("DOCUMENTS SUBMITTED")}
+        <div class="patent-official-checklist-grid">
+          <div class="patent-official-checklist-col patent-official-checklist-col--attachments">
+            ${renderGuidedUploadChecklist("industrial")}
+          </div>
+          <div class="patent-official-checklist-col">
+            ${renderGuidedChecklistMetric("Views submitted", wizardData.industrialViewsCount, "views")}
+            ${renderGuidedChecklistMetric("Embodiments", wizardData.industrialEmbodimentsCount, "sets")}
+            ${renderGuidedChecklistMetric("Signature name", wizardData.signaturePrintedName || getPartyPrintedName("industrialApplicant"))}
+            ${wizardData.supportingNotes ? `<div class="patent-official-checklist-note">${escapeHtml(wizardData.supportingNotes)}</div>` : ""}
+          </div>
+        </div>
+
+        ${renderGuidedOfficialFooter(
+          "IPOPHL Form 300",
+          "Industrial Design Application",
+          2,
+        )}
+      </div>
+    </div>
+  `;
+}
+
+function captureIndustrialGoogleData() {
+  const currentUser = getCurrentUser();
+
+  wizardData.industrialApplicationRoute =
+    document.querySelector('input[name="industrialApplicationRoute"]:checked')?.value ||
+    wizardData.industrialApplicationRoute ||
+    "direct";
+  wizardData.industrialApplicantType =
+    document.querySelector('input[name="industrialApplicantType"]:checked')?.value ||
+    wizardData.industrialApplicantType ||
+    "individual";
+  wizardData.industrialEntityStatus =
+    document.querySelector('input[name="industrialEntityStatus"]:checked')?.value ||
+    wizardData.industrialEntityStatus ||
+    "small";
+  wizardData.industrialPriorityNumber =
+    document.getElementById("industrial-priority-number")?.value ||
+    wizardData.industrialPriorityNumber ||
+    "";
+  wizardData.industrialPriorityDate =
+    document.getElementById("industrial-priority-date")?.value ||
+    wizardData.industrialPriorityDate ||
+    "";
+  wizardData.industrialPriorityCountry =
+    document.getElementById("industrial-priority-country")?.value ||
+    wizardData.industrialPriorityCountry ||
+    "";
+
+  [
+    ["industrialApplicantOrganization", "industrial-applicant-organization"],
+    ["industrialApplicantPosition", "industrial-applicant-position"],
+    ["industrialApplicantLastName", "industrial-applicant-last-name"],
+    ["industrialApplicantFirstName", "industrial-applicant-first-name"],
+    ["industrialApplicantMiddleName", "industrial-applicant-middle-name"],
+    ["industrialApplicantAddress", "industrial-applicant-address"],
+    ["industrialApplicantTown", "industrial-applicant-town"],
+    ["industrialApplicantProvince", "industrial-applicant-province"],
+    ["industrialApplicantZip", "industrial-applicant-zip"],
+    ["industrialApplicantCountry", "industrial-applicant-country"],
+    ["industrialApplicantContact", "industrial-applicant-contact"],
+    ["industrialApplicantEmail", "industrial-applicant-email"],
+    ["industrialApplicantNationality", "industrial-applicant-nationality"],
+    ["industrialDesignerOrganization", "industrial-designer-organization"],
+    ["industrialDesignerPosition", "industrial-designer-position"],
+    ["industrialDesignerLastName", "industrial-designer-last-name"],
+    ["industrialDesignerFirstName", "industrial-designer-first-name"],
+    ["industrialDesignerMiddleName", "industrial-designer-middle-name"],
+    ["industrialDesignerAddress", "industrial-designer-address"],
+    ["industrialDesignerTown", "industrial-designer-town"],
+    ["industrialDesignerProvince", "industrial-designer-province"],
+    ["industrialDesignerZip", "industrial-designer-zip"],
+    ["industrialDesignerCountry", "industrial-designer-country"],
+    ["industrialDesignerContact", "industrial-designer-contact"],
+    ["industrialDesignerEmail", "industrial-designer-email"],
+    ["industrialDesignerNationality", "industrial-designer-nationality"],
+    ["industrialAgentOrganization", "industrial-agent-organization"],
+    ["industrialAgentPosition", "industrial-agent-position"],
+    ["industrialAgentLastName", "industrial-agent-last-name"],
+    ["industrialAgentFirstName", "industrial-agent-first-name"],
+    ["industrialAgentMiddleName", "industrial-agent-middle-name"],
+    ["industrialAgentAddress", "industrial-agent-address"],
+    ["industrialAgentTown", "industrial-agent-town"],
+    ["industrialAgentProvince", "industrial-agent-province"],
+    ["industrialAgentZip", "industrial-agent-zip"],
+    ["industrialAgentCountry", "industrial-agent-country"],
+    ["industrialAgentContact", "industrial-agent-contact"],
+    ["industrialAgentEmail", "industrial-agent-email"],
+    ["industrialAgentNationality", "industrial-agent-nationality"],
+  ].forEach(([key, id]) => {
+    wizardData[key] =
+      document.getElementById(id)?.value || wizardData[key] || "";
+  });
+
+  wizardData.title =
+    document.getElementById("industrial-title")?.value || wizardData.title || "";
+  wizardData.industrialArticleName =
+    document.getElementById("industrial-article-name")?.value ||
+    wizardData.industrialArticleName ||
+    "";
+  wizardData.prodcat =
+    document.getElementById("industrial-product-category")?.value ||
+    wizardData.prodcat ||
+    "";
+  wizardData.designtype =
+    document.getElementById("industrial-design-type")?.value ||
+    wizardData.designtype ||
+    "";
+  wizardData.industrialDateCreated =
+    document.getElementById("industrial-date-created")?.value ||
+    wizardData.industrialDateCreated ||
+    "";
+  wizardData.industrialViewsExplanation =
+    document.getElementById("industrial-views-explanation")?.value ||
+    wizardData.industrialViewsExplanation ||
+    "";
+  wizardData.industrialCharacteristicFeatures =
+    document.getElementById("industrial-characteristic-features")?.value ||
+    wizardData.industrialCharacteristicFeatures ||
+    "";
+  wizardData.desc =
+    document.getElementById("industrial-description")?.value ||
+    wizardData.desc ||
+    "";
+  wizardData.industrialClaim =
+    document.getElementById("industrial-claim")?.value ||
+    wizardData.industrialClaim ||
+    "";
+  wizardData.industrialViewsCount =
+    document.getElementById("industrial-views-count")?.value ||
+    wizardData.industrialViewsCount ||
+    "";
+  wizardData.industrialEmbodimentsCount =
+    document.getElementById("industrial-embodiments-count")?.value ||
+    wizardData.industrialEmbodimentsCount ||
+    "";
+  wizardData.signaturePrintedName =
+    document.getElementById("industrial-signature-name")?.value ||
+    wizardData.signaturePrintedName ||
+    "";
+  wizardData.supportingNotes =
+    document.getElementById("industrial-supporting-notes")?.value ||
+    wizardData.supportingNotes ||
+    "";
+
+  wizardData.industrialApplicantCountry =
+    wizardData.industrialApplicantCountry || "Philippines";
+  wizardData.industrialDesignerCountry =
+    wizardData.industrialDesignerCountry || "Philippines";
+  wizardData.industrialAgentCountry =
+    wizardData.industrialAgentCountry || "Philippines";
+
+  wizardData.name =
+    getPartyPrintedName("industrialApplicant") || currentUser.name || "Applicant";
+  wizardData.email =
+    wizardData.industrialApplicantEmail || currentUser.email || "";
+  wizardData.contact = wizardData.industrialApplicantContact || "";
+  wizardData.dept =
+    wizardData.industrialApplicantOrganization ||
+    currentUser.dept ||
+    "Industrial Design Filing";
+  wizardData.description =
+    wizardData.industrialViewsExplanation ||
+    wizardData.desc ||
+    wizardData.title ||
+    "";
+  wizardData.signaturePrintedName =
+    wizardData.signaturePrintedName || wizardData.name;
+
+  syncRequirementUploadsToFiles("industrial");
+}
+
+function renderFormWizard(title) {
+  if (isPatentGoogleFlow()) {
+    return renderPatentGoogleForm();
+  }
+  if (isCopyrightGoogleFlow()) {
+    return renderCopyrightGoogleForm();
+  }
+  if (isUtilityGoogleFlow()) {
+    return renderUtilityGoogleForm();
+  }
+  if (isIndustrialGoogleFlow()) {
+    return renderIndustrialGoogleForm();
+  }
+
+  const steps = [
+    "Applicant Info",
+    getStep2Label(),
+    "Upload Documents",
+    "Review & Submit",
+  ];
+  
+  const roleMeta = getRoleMeta();
+  const currentHour = new Date().getHours();
+  let greeting = "Good morning";
+  if (currentHour >= 12 && currentHour < 17) greeting = "Good afternoon";
+  else if (currentHour >= 17) greeting = "Good evening";
+
+  return `
+    ${renderBackNav('filing-hub', 'Filing Hub')}
+    <div class="page-header" style="margin-bottom: 24px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px;">
+        <div>
+          <h1 style="color:var(--navy); font-weight:800; font-size:1.8rem; margin-bottom:4px;">${title}</h1>
+          <p style="color:var(--gray-500); font-size:0.95rem;">${greeting}, ${getCurrentUser().name}. Please complete the institutional pre-filing requirements below.</p>
+        </div>
+        <div style="display:none;"></div>
+      </div>
+    </div>
+
+    ${getFormGuideContent()}
+    
+    <div class="wizard-container" style="margin-top:24px; box-shadow:0 20px 40px rgba(0,0,0,0.04); border-radius:20px;">
+      <div class="wizard-progress" style="background:white; border-bottom:1px solid var(--gray-100); padding:10px 0;">
+        ${steps
+          .map(
+            (s, i) => `
+          <div class="wizard-step ${i + 1 === currentWizardStep ? "active" : ""} ${i + 1 < currentWizardStep ? "completed" : ""}" id="wizStep${i + 1}" style="padding:16px 10px;">
+            <div class="step-num" style="width:32px; height:32px; font-size:0.85rem; margin-bottom:6px;">${i + 1 < currentWizardStep ? '<i class="fa-solid fa-check"></i>' : i + 1}</div>
+            <span class="step-text" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px;">${s}</span>
+          </div>`,
+          )
+          .join("")}
+      </div>
+
+      <div class="wizard-body" id="wizardBody" style="padding:40px; min-height:400px;">
+        ${renderWizardStep()}
+      </div>
+
+      <div class="wizard-footer" style="padding:24px 40px; background:var(--gray-50); border-top:1px solid var(--gray-100); display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; gap:16px;">
+          ${
+            currentWizardStep > 1
+              ? `<button class="btn btn-secondary" onclick="prevWizardStep()" style="padding:12px 24px;">
+                  <i class="fa-solid fa-arrow-left"></i> Previous
+                </button>`
+              : ""
+          }
+          <button class="btn btn-outline-navy" onclick="showToast('Progress saved as draft.')" style="padding:12px 24px;">
+            <i class="fa-solid fa-file-pen"></i> Save as Draft
+          </button>
+        </div>
+        
+        <div style="display:flex; gap:16px; align-items:center;">
+          <span style="font-size:0.8rem; color:var(--gray-400); font-weight:600; text-transform:uppercase;">Step ${currentWizardStep} of 4</span>
+          ${
+            currentWizardStep < 4
+              ? `<button class="btn btn-primary" onclick="nextWizardStep()" style="padding:12px 32px; font-weight:700;">Next Step <i class="fa-solid fa-arrow-right"></i></button>`
+              : `<button class="btn btn-success" onclick="submitForm()" style="padding:12px 32px; font-weight:800;">Finalize & Submit Application <i class="fa-solid fa-paper-plane"></i></button>`
+          }
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:32px; display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap:20px;">
+      <div style="background:rgba(59,130,246,0.05); padding:20px; border-radius:16px; border:1.5px solid rgba(59,130,246,0.1); display:flex; gap:16px;">
+        <i class="fa-solid fa-circle-info" style="color:var(--blue); font-size:1.2rem; margin-top:2px;"></i>
+        <div>
+          <h4 style="font-size:0.9rem; color:var(--navy); margin-bottom:4px;">Pro Tip</h4>
+          <p style="font-size:0.82rem; color:var(--gray-600); line-height:1.5;">You can save your progress as a draft and return to it later from the "My Cases" page.</p>
+        </div>
+      </div>
+      <div style="background:rgba(245,158,11,0.05); padding:20px; border-radius:16px; border:1.5px solid rgba(245,158,11,0.1); display:flex; gap:16px;">
+        <i class="fa-solid fa-user-shield" style="color:var(--gold-dark); font-size:1.2rem; margin-top:2px;"></i>
+        <div>
+          <h4 style="font-size:0.9rem; color:var(--navy); margin-bottom:4px;">Confidentiality</h4>
+          <p style="font-size:0.82rem; color:var(--gray-600); line-height:1.5;">All data provided is encrypted and accessible only to authorized university IP personnel.</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function getStep2Label() {
+  if (currentFormType === "patent" || currentFormType === "utility")
+    return "Invention Details";
+  if (currentFormType === "trademark") return "Mark Details";
+  if (currentFormType === "industrial") return "Design Details";
+  return "Work Details";
+}
+
+function renderWizardStep() {
+  const content = (() => {
+    if (currentWizardStep === 1) return renderStep1();
+    if (currentWizardStep === 2) return renderStep2();
+    if (currentWizardStep === 3) return renderStep3();
+    if (currentWizardStep === 4) return renderStep4Review();
+    return "";
+  })();
+
+  const tips = {
+    1: "Ensure your institutional email is correct as all legal notifications will be sent there.",
+    2: "The title should be technical and concise. Avoid using overly flowery language.",
+    3: "Combine multiple pages into a single PDF if possible to stay within the file limit.",
+    4: "Double-check all names and dates. Once submitted, changes may require PITBI admin approval."
+  };
+
+  return `
+    <div style="display:grid; grid-template-columns: 1fr 280px; gap:40px;">
+      <div class="wizard-main-content">
+        ${content}
+      </div>
+      <div class="wizard-sidebar" style="border-left:1px solid var(--gray-100); padding-left:40px;">
+        <div style="background:linear-gradient(to right, #f8fafc, #ffffff); border:1px solid var(--gray-100); border-radius:16px; padding:18px; margin-bottom:20px;">
+          <h4 style="font-size:0.82rem; color:var(--navy); font-weight:800; margin-bottom:12px; text-transform:uppercase; letter-spacing:0.08em;">Required Documents</h4>
+          ${renderRequirementChecklistPanel(currentFormType, { compact: true })}
+        </div>
+
+        <div style="background:white; border:1px solid var(--gray-100); border-radius:16px; padding:18px; margin-bottom:20px;">
+          <h4 style="font-size:0.82rem; color:var(--navy); font-weight:800; margin-bottom:12px; text-transform:uppercase; letter-spacing:0.08em;">Applicant Status Flow</h4>
+          ${renderApplicantStatusLegend("Pending")}
+        </div>
+
+        <h4 style="font-size:0.85rem; color:var(--navy); text-transform:uppercase; letter-spacing:1px; margin-bottom:20px;">Guide & Tips</h4>
+        
+        <div style="background:var(--gray-50); padding:20px; border-radius:16px; border:1px solid var(--gray-100); margin-bottom:24px;">
+          <div style="width:32px; height:32px; border-radius:50%; background:white; color:var(--gold-dark); display:flex; align-items:center; justify-content:center; font-size:0.9rem; margin-bottom:12px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">
+            <i class="fa-solid fa-lightbulb"></i>
+          </div>
+          <p style="font-size:0.82rem; color:var(--gray-600); line-height:1.6; font-style:italic;">"${tips[currentWizardStep]}"</p>
+        </div>
+
+        <div style="padding:0 4px;">
+          <h5 style="font-size:0.75rem; color:var(--gray-400); font-weight:700; text-transform:uppercase; margin-bottom:12px;">Need Help?</h5>
+          <a href="#" onclick="showToast('Connecting to PITBI Live Support...')" style="display:flex; align-items:center; gap:10px; font-size:0.82rem; color:var(--navy); font-weight:600; text-decoration:none; margin-bottom:12px;">
+            <i class="fa-solid fa-headset" style="color:var(--gold);"></i> Chat with Admin
+          </a>
+          <a href="#" onclick="navigateTo('ip-guidelines')" style="display:flex; align-items:center; gap:10px; font-size:0.82rem; color:var(--navy); font-weight:600; text-decoration:none;">
+            <i class="fa-solid fa-book" style="color:var(--gold);"></i> Filing Manual
+          </a>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderStep1() {
+  const user = getCurrentUser();
+  return `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+      <h3 style="margin:0;">Applicant Information</h3>
+      <span style="font-size:0.8rem; color:var(--gray-400); font-weight:600;"><i class="fa-solid fa-lock" style="margin-right:4px;"></i> Secure & Encrypted</span>
+    </div>
+    
+    <div class="form-row">
+      <div class="form-group">
+        <label>Full Name *</label>
+        <input type="text" id="wiz-name" value="${wizardData.name || user.name}" placeholder="Enter full name" required style="background:var(--gray-50);" />
+        <small style="color:var(--gray-400); font-size:0.75rem; margin-top:4px; display:block;">Primary applicant or lead researcher.</small>
+      </div>
+      <div class="form-group">
+        <label>Institutional Email *</label>
+        <input type="email" id="wiz-email" value="${wizardData.email || user.email}" placeholder="your.email@psu.edu.ph" required disabled style="background:var(--gray-100); cursor:not-allowed;" />
+        <small style="color:var(--gray-400); font-size:0.75rem; margin-top:4px; display:block;">Used for all official PITBI correspondence.</small>
+      </div>
+    </div>
+    
+    <div class="form-row">
+      <div class="form-group">
+        <label>Unit / College *</label>
+        <select id="wiz-college" required>
+          <option value="">Select College</option>
+          <option value="College of Engineering" ${(wizardData.college || user.dept || '').includes('Engineering') ? 'selected' : ''}>College of Engineering</option>
+          <option value="College of Sciences" ${(wizardData.college || user.dept || '').includes('Sciences') ? 'selected' : ''}>College of Sciences</option>
+          <option value="College of Agriculture" ${(wizardData.college || user.dept || '').includes('Agriculture') ? 'selected' : ''}>College of Agriculture</option>
+          <option value="College of Arts" ${(wizardData.college || user.dept || '').includes('Arts') ? 'selected' : ''}>College of Arts</option>
+          <option value="Research Office" ${(wizardData.college || user.dept || '').includes('Research') ? 'selected' : ''}>Research Office</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Employee / Student ID</label>
+        <input type="text" id="wiz-id" value="${wizardData.applicantId || ''}" placeholder="PSU-XXXX-XXXX" />
+      </div>
+    </div>
+    
+    <div class="form-row">
+      <div class="form-group" style="flex:1;">
+        <label>Contact Number *</label>
+        <input type="tel" id="wiz-contact" value="${wizardData.contact || ''}" placeholder="09XX XXX XXXX" required />
+      </div>
+    </div>
+  `;
+}
+
+function renderStep2() {
+  if (currentFormType === "patent") {
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+        <h3 style="margin:0;">Invention Details</h3>
+        <span class="badge badge-patent">TECHNICAL DISCLOSURE</span>
+      </div>
+
+      <div class="form-group">
+        <label>Full Title of Invention *</label>
+        <input type="text" id="wiz-title" value="${wizardData.title || ''}" placeholder="e.g., Solar-Powered Water Purification System using Bamboo Filtration" required />
+        <small style="color:var(--gray-400); font-size:0.75rem; margin-top:4px; display:block;">A concise, technical name that identifies the invention's nature.</small>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Technical Field *</label>
+          <input type="text" id="wiz-field" value="${wizardData.field || ''}" placeholder="e.g., Environmental Engineering / Renewable Energy" required />
+        </div>
+        <div class="form-group">
+          <label>Date of Conception *</label>
+          <input type="date" id="wiz-date" value="${wizardData.date || ''}" required />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Technical Abstract (max 150 words) *</label>
+        <textarea id="wiz-abstract" placeholder="Summarize the technical problem and your proposed solution..." maxlength="900" style="min-height:120px;" required>${wizardData.abstract || ''}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Detailed Description *</label>
+        <textarea id="wiz-desc" placeholder="Describe how the invention works, its components, and the steps to reproduce it..." style="min-height:180px;" required>${wizardData.description || ''}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Initial Claims Statement *</label>
+        <textarea id="wiz-claims" placeholder="What specific features make this invention unique? List them as clear, numbered points..." style="min-height:120px;" required></textarea>
+      </div>
+    `;
+  } else if (currentFormType === "trademark") {
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+        <h3 style="margin:0;">Mark Details</h3>
+        <span class="badge badge-trademark">BRAND PROTECTION</span>
+      </div>
+
+      <div class="form-group">
+        <label>Mark / Brand Name *</label>
+        <input type="text" id="wiz-title" value="${wizardData.title || ''}" placeholder="Enter the exact brand name or mark" required />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Mark Classification *</label>
+          <select id="wiz-marktype" required>
+            <option value="">Select Type</option>
+            <option ${wizardData.marktype === "Word Mark (Text only)" ? "selected" : ""}>Word Mark (Text only)</option>
+            <option ${wizardData.marktype === "Logo / Figurative (Image only)" ? "selected" : ""}>Logo / Figurative (Image only)</option>
+            <option ${wizardData.marktype === "Combined (Word + Image)" ? "selected" : ""}>Combined (Word + Image)</option>
+            <option ${wizardData.marktype === "3D / Shape" ? "selected" : ""}>3D / Shape</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Date of First Commercial Use</label>
+          <input type="date" id="wiz-date" value="${wizardData.date || ''}" />
+          <small style="color:var(--gray-400); font-size:0.75rem; margin-top:4px; display:block;">Leave blank if "Intent-to-Use".</small>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Color Claim & Distinctive Elements</label>
+        <textarea id="wiz-colorclaim" placeholder="Describe specific colors, fonts, or symbols that are essential to this mark's identity..." style="min-height:100px;">${wizardData.colorclaim || ''}</textarea>
+      </div>
+    `;
+  } else if (currentFormType === "copyright") {
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+        <h3 style="margin:0;">Work Details</h3>
+        <span class="badge badge-copyright">CREATIVE WORK</span>
+      </div>
+
+      <div class="form-group">
+        <label>Title of Work *</label>
+        <input type="text" id="wiz-title" value="${wizardData.title || ''}" placeholder="e.g., Handbook on Palawan Endemic Flora" required />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Category of Work *</label>
+          <select id="wiz-worktype" required>
+            <option value="">Select Category</option>
+            <option ${wizardData.worktype === "Literary (Books, Thesis, Code)" ? "selected" : ""}>Literary (Books, Thesis, Code)</option>
+            <option ${wizardData.worktype === "Artistic (Drawings, Designs)" ? "selected" : ""}>Artistic (Drawings, Designs)</option>
+            <option ${wizardData.worktype === "Musical (Compositions, Lyrics)" ? "selected" : ""}>Musical (Compositions, Lyrics)</option>
+            <option ${wizardData.worktype === "Audiovisual (Videos, Multimedia)" ? "selected" : ""}>Audiovisual (Videos, Multimedia)</option>
+            <option ${wizardData.worktype === "Lectures / Presentations" ? "selected" : ""}>Lectures / Presentations</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Date of Completion *</label>
+          <input type="date" id="wiz-date" value="${wizardData.date || ''}" required />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Brief Description *</label>
+        <textarea id="wiz-desc" placeholder="Provide a short overview of the work's content and creative purpose..." style="min-height:120px;" required>${wizardData.desc || ''}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Registration Lane *</label>
+        <select id="wiz-reglane" required>
+          <option value="PSU Internal" ${wizardData.reglane === "PSU Internal" ? "selected" : ""}>PSU Internal (Record Only)</option>
+          <option value="PSU-NL-IPOPHL" ${wizardData.reglane === "PSU-NL-IPOPHL" ? "selected" : ""}>PSU + NL + IPOPHL (Official)</option>
+        </select>
+      </div>
+    `;
+  } else if (currentFormType === "utility") {
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+        <h3 style="margin:0;">Utility Model Details</h3>
+        <span class="badge" style="background:var(--gray-100); color:var(--navy);">PRACTICAL IMPROVEMENT</span>
+      </div>
+
+      <div class="form-group">
+        <label>Title of Utility Model *</label>
+        <input type="text" id="wiz-title" value="${wizardData.title || ''}" placeholder="Enter title of the improvement" required />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group"><label>Technical Field *</label><input type="text" id="wiz-field" value="${wizardData.field || ''}" placeholder="e.g., Agricultural Machinery" /></div>
+        <div class="form-group"><label>Date Conceived *</label><input type="date" id="wiz-date" value="${wizardData.date || ''}" /></div>
+      </div>
+      <div class="form-group"><label>Technical Description *</label><textarea id="wiz-desc" placeholder="Describe your utility model in detail, including its novel technical aspects...">${wizardData.desc || ''}</textarea></div>
+      <div class="form-group"><label>Claims Statement *</label><textarea id="wiz-claims" placeholder="Define the specific claims of your utility model...">${wizardData.claims || ''}</textarea></div>
+      <div class="form-group"><label>Industrial Applicability *</label><textarea id="wiz-industrial" placeholder="Explain how this model can be industrially produced or used...">${wizardData.industrial || ''}</textarea></div>
+      <div class="form-group"><label>Novelty Statement *</label><textarea id="wiz-novelty" placeholder="Describe what makes this model new compared to existing solutions...">${wizardData.novelty || ''}</textarea></div>`;
+  } else if (currentFormType === "industrial") {
+    return `<h3 style="margin-bottom:24px">Industrial Design Details</h3>
+      <div class="form-group"><label>Design Title *</label><input type="text" id="wiz-title" value="${wizardData.title || ''}" placeholder="Enter design title" /></div>
+      <div class="form-row">
+        <div class="form-group"><label>Product Category *</label>
+          <select id="wiz-prodcat"><option value="">Select Category</option><option ${wizardData.prodcat === "Furniture" ? "selected" : ""}>Furniture</option><option ${wizardData.prodcat === "Packaging" ? "selected" : ""}>Packaging</option><option ${wizardData.prodcat === "Tools & Equipment" ? "selected" : ""}>Tools & Equipment</option><option ${wizardData.prodcat === "Fashion & Accessories" ? "selected" : ""}>Fashion & Accessories</option><option ${wizardData.prodcat === "Household Items" ? "selected" : ""}>Household Items</option><option ${wizardData.prodcat === "Electronics Housing" ? "selected" : ""}>Electronics Housing</option><option ${wizardData.prodcat === "Transportation" ? "selected" : ""}>Transportation</option><option ${wizardData.prodcat === "Other" ? "selected" : ""}>Other</option></select></div>
+        <div class="form-group"><label>Design Type *</label>
+          <select id="wiz-designtype"><option value="">Select Type</option><option ${wizardData.designtype === "3D (Shape/Form)" ? "selected" : ""}>3D (Shape/Form)</option><option ${wizardData.designtype === "2D (Pattern/Lines/Color)" ? "selected" : ""}>2D (Pattern/Lines/Color)</option><option ${wizardData.designtype === "Combination (3D + 2D)" ? "selected" : ""}>Combination (3D + 2D)</option></select></div>
+      </div>
+      <div class="form-group"><label>Date of Creation *</label><input type="date" id="wiz-date" value="${wizardData.date || ''}" /></div>
+      <div class="form-group"><label>Design Statement *</label><textarea id="wiz-desc" placeholder="Describe the ornamental or aesthetic aspects of your design that give it a special appearance...">${wizardData.desc || ''}</textarea></div>
+      `;
+  } else {
+    return `<h3 style="margin-bottom:24px">Work Details</h3>
+      <div class="form-group"><label>Title of Work *</label><input type="text" id="wiz-title" value="${wizardData.title || ''}" placeholder="Enter title of work" /></div>
+      <div class="form-row">
+        <div class="form-group"><label>Type of Work *</label>
+          <select id="wiz-worktype"><option value="">Select Type</option><option ${wizardData.worktype === "Literary Work" ? "selected" : ""}>Literary Work</option><option ${wizardData.worktype === "Musical Work" ? "selected" : ""}>Musical Work</option><option ${wizardData.worktype === "Software Application" ? "selected" : ""}>Software Application</option><option ${wizardData.worktype === "Artistic Work" ? "selected" : ""}>Artistic Work</option><option ${wizardData.worktype === "Audio/Visual Work" ? "selected" : ""}>Audio/Visual Work</option></select></div>
+        <div class="form-group"><label>Date of Creation *</label><input type="date" id="wiz-date" value="${wizardData.date || ''}" /></div>
+      </div>
+      <div class="form-group"><label>Description *</label><textarea id="wiz-desc" placeholder="Describe your creative work...">${wizardData.desc || ''}</textarea></div>
+      <div class="form-group"><label>Declaration of Originality *</label><textarea id="wiz-originality" placeholder="I hereby declare that this work is an original creation..."></textarea></div>`;
+  }
+}
+
+function renderStep3() {
+  const uploadedCount = getUploadedRequiredCount(currentFormType, wizardData);
+  const totalRequired = getRequiredDocumentCount(currentFormType);
+  const currentStatus = wizardData.paymentRequested
+    ? "Payment Requested"
+    : "Pending";
+  const paymentFile = getPaymentProofFile(wizardData);
+  const paymentLabel = wizardData.paymentRequested
+    ? paymentFile
+      ? "Proof uploaded"
+      : "Awaiting upload"
+    : "Not requested";
+  return `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+      <h3 style="margin:0;">Required Documents and Steps</h3>
+      <div style="background:var(--gray-50); padding:4px 12px; border-radius:20px; font-size:0.75rem; font-weight:700; color:var(--gray-500); border:1px solid var(--gray-200);">
+        ${uploadedCount} of ${totalRequired} REQUIRED UPLOADED
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:28px;">
+      <div style="padding:18px; background:white; border:1px solid var(--gray-100); border-radius:14px;">
+        <div style="font-size:0.75rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:var(--gray-400); margin-bottom:8px;">Submission Progress</div>
+        <div style="font-size:1.75rem; font-weight:800; color:var(--navy);">${uploadedCount}/${totalRequired}</div>
+        <div style="font-size:0.82rem; color:var(--gray-500); margin-top:6px;">Required documents uploaded</div>
+      </div>
+      <div style="padding:18px; background:white; border:1px solid var(--gray-100); border-radius:14px;">
+        <div style="font-size:0.75rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:var(--gray-400); margin-bottom:8px;">Current Status</div>
+        <div style="font-size:1.1rem; font-weight:800; color:var(--navy);">${currentStatus}</div>
+        <div style="font-size:0.82rem; color:var(--gray-500); margin-top:6px;">Visible to the applicant throughout submission</div>
+      </div>
+      <div style="padding:18px; background:white; border:1px solid var(--gray-100); border-radius:14px;">
+        <div style="font-size:0.75rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:var(--gray-400); margin-bottom:8px;">Payment Step</div>
+        <div style="font-size:1.1rem; font-weight:800; color:var(--navy);">${paymentLabel}</div>
+        <div style="font-size:0.82rem; color:var(--gray-500); margin-top:6px;">Only triggered if the evaluator requests payment</div>
+      </div>
+    </div>
+
+    <div style="border:1.5px solid var(--gray-100); background:white; border-radius:20px; padding:24px;">
+      <div class="requirement-checklist" style="background:linear-gradient(to right, #f8fafc, #ffffff); border-radius:16px; padding:24px; margin-bottom:24px; border:1.5px solid var(--gray-100); box-shadow:0 4px 6px -1px rgba(0,0,0,0.02);">
+        <h4 style="font-size:.9rem; color:var(--navy); margin-bottom:16px; display:flex; align-items:center; gap:8px;">
+          <i class="fa-solid fa-clipboard-list" style="color:var(--gold);"></i>
+          Required Documents Checklist
+        </h4>
+        <p style="font-size:0.82rem; color:var(--gray-500); margin-bottom:16px; line-height:1.6;">Each requirement is labeled individually below so applicants always know exactly which file they are attaching.</p>
+        ${renderRequirementChecklistPanel(currentFormType)}
+      </div>
+
+      <div>
+        <h4 style="color:var(--navy); margin-bottom:6px;">Dynamic Requirement Uploads</h4>
+        <p style="color:var(--gray-500); font-size:0.88rem; line-height:1.6; margin:0 0 20px;">Upload one file for each listed requirement. This behavior is shared across all application types for consistency.</p>
+        ${renderDynamicRequirementUploaders(currentFormType)}
+      </div>
+
+    <div id="uploadStatus" style="margin-top:24px;">
+      ${uploadedCount > 0 ? renderUploadedFiles() : ""}
+    </div>
+
+      <div style="margin-top:24px;">
+        ${renderConditionalPaymentUploadPanel(wizardData)}
+      </div>
+    </div>
+  `;
+}
+
+function renderStep4Review() {
+  const val = (v) =>
+    v
+      ? `<span class="value">${v}</span>`
+      : `<span class="value" style="color:var(--gray-400);font-style:italic;">Not provided</span>`;
+  return `<h3 style="margin-bottom:24px">Review Your Application</h3>
+    <div class="review-section"><h4><i class="fa-solid fa-user" style="color:var(--gold);margin-right:6px"></i>Applicant Information</h4>
+      <div class="review-grid">
+        <div class="review-item"><span class="label">Name</span>${val(wizardData.name)}</div>
+        <div class="review-item"><span class="label">Email</span>${val(wizardData.email)}</div>
+        <div class="review-item"><span class="label">College</span>${val(wizardData.college)}</div>
+        ${wizardData.applicantId ? `<div class="review-item"><span class="label">Employee / Student ID</span>${val(wizardData.applicantId)}</div>` : ""}
+        ${wizardData.contact ? `<div class="review-item"><span class="label">Contact</span>${val(wizardData.contact)}</div>` : ""}
+      </div>
+    </div>
+    <div class="review-section"><h4><i class="fa-solid fa-file-lines" style="color:var(--gold);margin-right:6px"></i>${getStep2Label()}</h4>
+      <div class="review-grid">
+        <div class="review-item"><span class="label">Title</span>${val(wizardData.title)}</div>
+        ${wizardData.date ? `<div class="review-item"><span class="label">Date</span>${val(wizardData.date)}</div>` : ""}
+        ${wizardData.field ? `<div class="review-item"><span class="label">Field</span>${val(wizardData.field)}</div>` : ""}
+        ${wizardData.marktype ? `<div class="review-item"><span class="label">Mark Type</span>${val(wizardData.marktype)}</div>` : ""}
+        ${wizardData.worktype ? `<div class="review-item"><span class="label">Work Type</span>${val(wizardData.worktype)}</div>` : ""}
+        ${wizardData.prodcat ? `<div class="review-item"><span class="label">Product Category</span>${val(wizardData.prodcat)}</div>` : ""}
+        ${wizardData.designtype ? `<div class="review-item"><span class="label">Design Type</span>${val(wizardData.designtype)}</div>` : ""}
+      </div>
+      ${wizardData.desc ? `<div class="review-item" style="margin-top:12px"><span class="label">Description</span><span class="value" style="white-space:pre-wrap;line-height:1.6">${wizardData.desc.substring(0, 400)}${wizardData.desc.length > 400 ? "…" : ""}</span></div>` : ""}
+    </div>
+    <div class="review-section"><h4><i class="fa-solid fa-paperclip" style="color:var(--gold);margin-right:6px"></i>Documents & Payment</h4>
+      <p style="color:var(--gray-500);font-size:.9rem; margin-bottom:14px;">Required uploads are summarized below. Proof of payment stays hidden unless an evaluator requests it later in the review flow.</p>
+      <div style="margin-bottom:16px;">${renderRequirementChecklistPanel(currentFormType, { compact: true })}</div>
+      ${renderConditionalPaymentUploadPanel(wizardData, { infoOnly: true })}
+    </div>
+    <div style="padding:16px 20px;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:10px;margin-top:4px;font-size:.85rem;color:#92400e;display:flex;gap:10px;align-items:flex-start">
+      <i class="fa-solid fa-person-chalkboard" style="color:#d97706;margin-top:2px"></i>
+      <div><strong>Manual Review Policy:</strong> Your submission will be reviewed by PSU IP Office staff. No AI-driven assessment occurs. You will be notified at your registered email once review is complete.</div>
+    </div>`;
+}
+
+function saveFormDraft() {
+  captureWizardData();
+  const typeMap = { patent: "Patent", trademark: "Trademark", copyright: "Copyright", utility: "Utility Model", industrial: "Industrial Design" };
+  const typeLabel = typeMap[currentFormType] || "Draft";
+  
+  if (!wizardData.draftId) {
+    wizardData.draftId = `DRAFT-${Date.now()}`;
+    const draftSub = {
+      id: wizardData.draftId,
+      type: typeLabel,
+      title: wizardData.title || "(Untitled Draft)",
+      applicant: wizardData.name || "Current User",
+      status: "Draft",
+      date: new Date().toISOString().split('T')[0],
+      isDraft: true
+    };
+    submissions.unshift(draftSub);
+  } else {
+    const d = submissions.find(s => s.id === wizardData.draftId);
+    if (d) {
+      d.title = wizardData.title || "(Untitled Draft)";
+      d.type = typeLabel;
+    }
+  }
+  showToast("Application draft saved successfully!", "success");
+}
+
+function validateWizardStep() {
+  return true; // Bypassed for prototyping
+  const stepContainer = document.getElementById('wizardBody');
+  if (!stepContainer) return true;
+  
+  const requiredFields = stepContainer.querySelectorAll('[required]');
+  let isValid = true;
+  
+  requiredFields.forEach(field => {
+    if (!field.value.trim()) {
+      field.style.border = '1.5px solid var(--red)';
+      isValid = false;
+    } else {
+      field.style.border = '1px solid var(--gray-200)';
+    }
+  });
+
+  if (!isValid) {
+    showToast("Please fill in all required fields (*) before proceeding.", "error");
+  }
+  return isValid;
+}
+
+function captureWizardData() {
+  if (isCopyrightGoogleFlow()) {
+    captureCopyrightGoogleData();
+    return;
+  }
+
+  if (isUtilityGoogleFlow()) {
+    captureUtilityGoogleData();
+    return;
+  }
+
+  if (isIndustrialGoogleFlow()) {
+    captureIndustrialGoogleData();
+    return;
+  }
+
+  if (isPatentGoogleFlow()) {
+    const currentUser = getCurrentUser();
+
+    wizardData.title =
+      document.getElementById("patent-title")?.value || wizardData.title || "";
+    wizardData.applicationRoute =
+      document.querySelector('input[name="applicationRoute"]:checked')?.value ||
+      wizardData.applicationRoute ||
+      "direct";
+    wizardData.priorityClaim =
+      document.querySelector('input[name="priorityClaim"]:checked')?.value ||
+      wizardData.priorityClaim ||
+      "no";
+    wizardData.divisionalParentApplicationNo =
+      document.getElementById("patent-div-parent-no")?.value ||
+      wizardData.divisionalParentApplicationNo ||
+      "";
+    wizardData.divisionalParentFilingDate =
+      document.getElementById("patent-div-parent-date")?.value ||
+      wizardData.divisionalParentFilingDate ||
+      "";
+    wizardData.priorityNumber =
+      document.getElementById("patent-priority-number")?.value ||
+      wizardData.priorityNumber ||
+      "";
+    wizardData.priorityDate =
+      document.getElementById("patent-priority-date")?.value ||
+      wizardData.priorityDate ||
+      "";
+    wizardData.priorityCountry =
+      document.getElementById("patent-priority-country")?.value ||
+      wizardData.priorityCountry ||
+      "";
+    wizardData.priorityCertifiedCopy =
+      document.getElementById("patent-priority-certified")?.value ||
+      wizardData.priorityCertifiedCopy ||
+      "";
+    wizardData.internationalAppNo =
+      document.getElementById("patent-intl-app-no")?.value ||
+      wizardData.internationalAppNo ||
+      "";
+    wizardData.internationalFileDate =
+      document.getElementById("patent-intl-file-date")?.value ||
+      wizardData.internationalFileDate ||
+      "";
+    wizardData.internationalPublicationNo =
+      document.getElementById("patent-intl-pub-no")?.value ||
+      wizardData.internationalPublicationNo ||
+      "";
+    wizardData.internationalPublicationDate =
+      document.getElementById("patent-intl-pub-date")?.value ||
+      wizardData.internationalPublicationDate ||
+      "";
+    wizardData.applicantType =
+      document.querySelector('input[name="applicantType"]:checked')?.value ||
+      wizardData.applicantType ||
+      "individual";
+    wizardData.entityStatus =
+      document.querySelector('input[name="entityStatus"]:checked')?.value ||
+      wizardData.entityStatus ||
+      "small";
+    wizardData.applicantCompany =
+      document.getElementById("patent-app-company")?.value ||
+      wizardData.applicantCompany ||
+      "";
+    wizardData.applicantPosition =
+      document.getElementById("patent-app-position")?.value ||
+      wizardData.applicantPosition ||
+      "";
+
+    wizardData.applicantSex =
+      document.querySelector('input[name="applicantSex"]:checked')?.value ||
+      wizardData.applicantSex ||
+      "";
+    wizardData.applicantLastName =
+      document.getElementById("patent-app-last-name")?.value ||
+      wizardData.applicantLastName ||
+      "";
+    wizardData.applicantFirstName =
+      document.getElementById("patent-app-first-name")?.value ||
+      wizardData.applicantFirstName ||
+      "";
+    wizardData.applicantMiddleName =
+      document.getElementById("patent-app-middle-name")?.value ||
+      wizardData.applicantMiddleName ||
+      "";
+    wizardData.applicantAddress =
+      document.getElementById("patent-app-address")?.value ||
+      wizardData.applicantAddress ||
+      "";
+    wizardData.applicantTown =
+      document.getElementById("patent-app-town")?.value ||
+      wizardData.applicantTown ||
+      "";
+    wizardData.applicantProvince =
+      document.getElementById("patent-app-province")?.value ||
+      wizardData.applicantProvince ||
+      "";
+    wizardData.applicantZip =
+      document.getElementById("patent-app-zip")?.value ||
+      wizardData.applicantZip ||
+      "";
+    wizardData.applicantCountry =
+      document.getElementById("patent-app-country")?.value ||
+      wizardData.applicantCountry ||
+      "Philippines";
+    wizardData.applicantContact =
+      document.getElementById("patent-app-contact")?.value ||
+      wizardData.applicantContact ||
+      "";
+    wizardData.applicantEmail =
+      document.getElementById("patent-app-email")?.value ||
+      wizardData.applicantEmail ||
+      currentUser.email ||
+      "";
+    wizardData.applicantNationality =
+      document.getElementById("patent-app-nationality")?.value ||
+      wizardData.applicantNationality ||
+      "";
+
+    wizardData.inventorSex =
+      document.querySelector('input[name="inventorSex"]:checked')?.value ||
+      wizardData.inventorSex ||
+      "";
+    wizardData.inventorLastName =
+      document.getElementById("patent-inv-last-name")?.value ||
+      wizardData.inventorLastName ||
+      "";
+    wizardData.inventorFirstName =
+      document.getElementById("patent-inv-first-name")?.value ||
+      wizardData.inventorFirstName ||
+      "";
+    wizardData.inventorMiddleName =
+      document.getElementById("patent-inv-middle-name")?.value ||
+      wizardData.inventorMiddleName ||
+      "";
+    wizardData.inventorAddress =
+      document.getElementById("patent-inv-address")?.value ||
+      wizardData.inventorAddress ||
+      "";
+    wizardData.inventorTown =
+      document.getElementById("patent-inv-town")?.value ||
+      wizardData.inventorTown ||
+      "";
+    wizardData.inventorProvince =
+      document.getElementById("patent-inv-province")?.value ||
+      wizardData.inventorProvince ||
+      "";
+    wizardData.inventorZip =
+      document.getElementById("patent-inv-zip")?.value ||
+      wizardData.inventorZip ||
+      "";
+    wizardData.inventorCountry =
+      document.getElementById("patent-inv-country")?.value ||
+      wizardData.inventorCountry ||
+      "Philippines";
+    wizardData.inventorContact =
+      document.getElementById("patent-inv-contact")?.value ||
+      wizardData.inventorContact ||
+      "";
+    wizardData.inventorEmail =
+      document.getElementById("patent-inv-email")?.value ||
+      wizardData.inventorEmail ||
+      "";
+    wizardData.inventorNationality =
+      document.getElementById("patent-inv-nationality")?.value ||
+      wizardData.inventorNationality ||
+      "";
+
+    wizardData.agentRegistrationNo =
+      document.getElementById("patent-agent-no")?.value ||
+      wizardData.agentRegistrationNo ||
+      "";
+    wizardData.agentCompany =
+      document.getElementById("patent-agent-company")?.value ||
+      wizardData.agentCompany ||
+      "";
+    wizardData.agentPosition =
+      document.getElementById("patent-agent-position")?.value ||
+      wizardData.agentPosition ||
+      "";
+    wizardData.agentSex =
+      document.querySelector('input[name="agentSex"]:checked')?.value ||
+      wizardData.agentSex ||
+      "";
+    wizardData.agentLastName =
+      document.getElementById("patent-agent-last-name")?.value ||
+      wizardData.agentLastName ||
+      "";
+    wizardData.agentFirstName =
+      document.getElementById("patent-agent-first-name")?.value ||
+      wizardData.agentFirstName ||
+      "";
+    wizardData.agentMiddleName =
+      document.getElementById("patent-agent-middle-name")?.value ||
+      wizardData.agentMiddleName ||
+      "";
+    wizardData.agentAddress =
+      document.getElementById("patent-agent-address")?.value ||
+      wizardData.agentAddress ||
+      "";
+    wizardData.agentTown =
+      document.getElementById("patent-agent-town")?.value ||
+      wizardData.agentTown ||
+      "";
+    wizardData.agentProvince =
+      document.getElementById("patent-agent-province")?.value ||
+      wizardData.agentProvince ||
+      "";
+    wizardData.agentZip =
+      document.getElementById("patent-agent-zip")?.value ||
+      wizardData.agentZip ||
+      "";
+    wizardData.agentCountry =
+      document.getElementById("patent-agent-country")?.value ||
+      wizardData.agentCountry ||
+      "Philippines";
+    wizardData.agentContact =
+      document.getElementById("patent-agent-contact")?.value ||
+      wizardData.agentContact ||
+      "";
+    wizardData.agentEmail =
+      document.getElementById("patent-agent-email")?.value ||
+      wizardData.agentEmail ||
+      "";
+    wizardData.agentNationality =
+      document.getElementById("patent-agent-nationality")?.value ||
+      wizardData.agentNationality ||
+      "";
+
+    wizardData.drawingsCount =
+      document.getElementById("patent-drawings-count")?.value ||
+      wizardData.drawingsCount ||
+      "";
+    wizardData.claimsCount =
+      document.getElementById("patent-claims-count")?.value ||
+      wizardData.claimsCount ||
+      "";
+    wizardData.supportingNotes =
+      document.getElementById("patent-supporting-notes")?.value ||
+      wizardData.supportingNotes ||
+      "";
+
+    wizardData.name = [
+      wizardData.applicantFirstName,
+      wizardData.applicantMiddleName,
+      wizardData.applicantLastName,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    wizardData.email = wizardData.applicantEmail || currentUser.email || "";
+    wizardData.contact = wizardData.applicantContact || "";
+    wizardData.dept = wizardData.applicantCompany || currentUser.dept || "";
+    wizardData.description = wizardData.supportingNotes || wizardData.title || "";
+    syncRequirementUploadsToFiles("patent");
+    return;
+  }
+
+  if (currentWizardStep === 1) {
+    wizardData.name =
+      document.getElementById("wiz-name")?.value || wizardData.name || "";
+    wizardData.email =
+      document.getElementById("wiz-email")?.value || wizardData.email || "";
+    wizardData.college =
+      document.getElementById("wiz-college")?.value || wizardData.college || "";
+    wizardData.dept = wizardData.college || wizardData.dept || getCurrentUser().dept || "";
+    wizardData.applicantId =
+      document.getElementById("wiz-id")?.value || wizardData.applicantId || "";
+    wizardData.contact =
+      document.getElementById("wiz-contact")?.value || wizardData.contact || "";
+  }
+  if (currentWizardStep === 2) {
+    wizardData.title =
+      document.getElementById("wiz-title")?.value || wizardData.title || "";
+    wizardData.date =
+      document.getElementById("wiz-date")?.value || wizardData.date || "";
+    wizardData.desc =
+      document.getElementById("wiz-desc")?.value || wizardData.desc || "";
+    wizardData.field =
+      document.getElementById("wiz-field")?.value || wizardData.field || "";
+    wizardData.abstract =
+      document.getElementById("wiz-abstract")?.value ||
+      wizardData.abstract ||
+      "";
+    wizardData.claims =
+      document.getElementById("wiz-claims")?.value || wizardData.claims || "";
+    wizardData.marktype =
+      document.getElementById("wiz-marktype")?.value ||
+      wizardData.marktype ||
+      "";
+    wizardData.colorclaim =
+      document.getElementById("wiz-colorclaim")?.value ||
+      wizardData.colorclaim ||
+      "";
+    wizardData.worktype =
+      document.getElementById("wiz-worktype")?.value ||
+      wizardData.worktype ||
+      "";
+    wizardData.reglane =
+      document.getElementById("wiz-reglane")?.value || wizardData.reglane || "";
+    wizardData.prodcat =
+      document.getElementById("wiz-prodcat")?.value || wizardData.prodcat || "";
+    wizardData.designtype =
+      document.getElementById("wiz-designtype")?.value ||
+      wizardData.designtype ||
+      "";
+    wizardData.industrial =
+      document.getElementById("wiz-industrial")?.value ||
+      wizardData.industrial ||
+      "";
+    wizardData.novelty =
+      document.getElementById("wiz-novelty")?.value || wizardData.novelty || "";
+    wizardData.description = wizardData.desc || wizardData.description || wizardData.title || "";
+  }
+}
+
+function nextWizardStep() {
+  captureWizardData();
+  if (currentWizardStep < 4) {
+    if (currentWizardStep === 1 && submissionMethod === "upload") {
+      currentWizardStep = 3; // Fast-track to upload step
+    } else {
+      currentWizardStep++;
+    }
+    refreshWizard();
+  }
+}
+function prevWizardStep() {
+  if (currentWizardStep > 1) {
+    if (currentWizardStep === 3 && submissionMethod === "upload") {
+      currentWizardStep = 1; // Back to start from fast-track
+    } else {
+      currentWizardStep--;
+    }
+    refreshWizard();
+  }
+}
+function refreshWizard() {
+  if (isAdvancedGuidedFlow()) {
+    const target =
+      currentPage === "forms"
+        ? document.getElementById("formsPublicContent")
+        : document.getElementById("main-content");
+    if (target) {
+      if (currentPage === "forms") {
+        target.innerHTML = renderActiveGuidedForm("forms", "Forms");
+      } else {
+        target.innerHTML = renderFormWizard(
+          currentFormType === "patent"
+            ? "Patent Application"
+            : currentFormType === "copyright"
+              ? "Copyright Registration"
+              : currentFormType === "utility"
+                ? "Utility Model Application"
+                : "Industrial Design Registration",
+        );
+      }
+    }
+    return;
+  }
+
+  document.querySelectorAll(".wizard-step").forEach((s, i) => {
+    s.classList.remove("active", "completed");
+    if (i + 1 === currentWizardStep) s.classList.add("active");
+    else if (i + 1 < currentWizardStep) s.classList.add("completed");
+  });
+  document.getElementById("wizardBody").innerHTML = renderWizardStep();
+  const footer = document.querySelector(".wizard-footer");
+  footer.innerHTML = `
+    <div style="display: flex; gap: 12px;">
+      <button class="btn btn-secondary" onclick="prevWizardStep()" ${currentWizardStep === 1 ? "disabled" : ""}>
+        <i class="fa-solid fa-arrow-left"></i> Previous
+      </button>
+      <button class="btn btn-outline-navy" onclick="handleSaveDraft()">
+        <i class="fa-solid fa-floppy-disk"></i> Save Draft
+      </button>
+    </div>
+    ${
+      currentWizardStep < 4
+        ? `<button class="btn btn-primary" onclick="nextWizardStep()">Next <i class="fa-solid fa-arrow-right"></i></button>`
+        : `<button class="btn btn-success" onclick="submitForm()"><i class="fa-solid fa-paper-plane"></i> Submit Application</button>`
+    }
+  `;
+}
+
+window.handleSaveDraft = function() {
+  syncWizardData();
+  saveDraft();
+};
+
+function syncWizardData() {
+  // Capture basic info
+  const name = document.getElementById("wiz-name");
+  const email = document.getElementById("wiz-email");
+  const contact = document.getElementById("wiz-contact");
+  const id = document.getElementById("wiz-id");
+  
+  if (name) wizardData.applicantName = name.value;
+  if (email) wizardData.applicantEmail = email.value;
+  if (contact) wizardData.applicantPhone = contact.value;
+  if (id) wizardData.applicantId = id.value;
+
+  // Capture step-specific patent info
+  const title = document.getElementById("p-title");
+  const field = document.getElementById("p-field");
+  const desc = document.getElementById("p-desc");
+  
+  if (title) wizardData.title = title.value;
+  if (field) wizardData.field = field.value;
+  if (desc) wizardData.description = desc.value;
+
+  // Capture authorship
+  const authorType = document.querySelector('input[name="authorType"]:checked');
+  if (authorType) wizardData.authorType = authorType.value;
+}
+
+function saveDraft() {
+  const draftId = selectedSubmissionId || `DRAFT-${Date.now()}`;
+  const draft = {
+    id: draftId,
+    type: currentFormType,
+    step: currentWizardStep,
+    data: { ...wizardData },
+    date: new Date().toISOString().split('T')[0],
+    status: "Draft",
+    title: wizardData.title || "Untitled Application"
+  };
+
+  // Find existing or add new
+  const idx = submissions.findIndex(s => s.id === draftId);
+  if (idx !== -1) {
+    submissions[idx] = { ...submissions[idx], ...draft };
+  } else {
+    submissions.push(draft);
+  }
+  
+  showToast("Draft saved successfully!");
+  navigateTo("user-dashboard");
+}
+
+window.resumeDraft = function(id) {
+  const s = submissions.find(sub => sub.id === id);
+  if (!s) return;
+  
+  currentFormType = s.type;
+  currentWizardStep = s.step || 1;
+  wizardData = { ...s.data };
+  selectedSubmissionId = s.id;
+  
+  navigateTo("filing-wizard");
+};
+
+window.handleCancelSubmission = function (id) {
+  const s = submissions.find((sub) => sub.id === id);
+  if (!s) return;
+
+  const isDraft = s.status === "Draft";
+  if (isDraft) {
+    showDiscardDraftModal(id);
+  } else {
+    showCancellationModal(id);
+  }
+};
+
+window.showDiscardDraftModal = function(id) {
+  const overlay = document.getElementById('modalOverlay');
+  const modalBody = document.getElementById('modalBody');
+  const modalTitle = document.getElementById('modalTitle');
+  
+  modalTitle.innerText = "Discard this Draft?";
+  modalTitle.style.display = "block";
+
+  modalBody.innerHTML = `
+    <div style="padding: 0 8px; text-align: center;">
+      <div style="width: 64px; height: 64px; background: rgba(239, 68, 68, 0.1); color: #ef4444; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 1.8rem;">
+        <i class="fa-solid fa-trash-can"></i>
+      </div>
+      <p style="color: var(--gray-700); font-weight: 600; margin-bottom: 8px;">Are you sure you want to discard this draft?</p>
+      <p style="color: var(--gray-500); font-size: 0.9rem; margin-bottom: 32px;">This action cannot be undone. All unsaved progress on this filing will be permanently lost.</p>
+      
+      <div style="display: flex; gap: 12px;">
+        <button class="btn btn-outline-navy" style="flex: 1; justify-content: center;" onclick="closeModal()">Keep Draft</button>
+        <button class="btn btn-danger" style="flex: 1; justify-content: center; background: #ef4444; color: white;" onclick="confirmDiscardDraft('${id}')">Discard Permanently</button>
+      </div>
+    </div>
+  `;
+
+  overlay.classList.add('active');
+};
+
+window.confirmDiscardDraft = function(id) {
+  const idx = submissions.findIndex((sub) => sub.id === id);
+  if (idx !== -1) {
+    submissions.splice(idx, 1);
+    showToast("Draft discarded successfully.");
+    closeModal();
+    navigateTo("user-dashboard");
+  }
+};
+
+window.showCancellationModal = function(id) {
+  const s = submissions.find(sub => sub.id === id);
+  if (!s) return;
+
+  const overlay = document.getElementById('modalOverlay');
+  const modalBody = document.getElementById('modalBody');
+  const modalTitle = document.getElementById('modalTitle');
+  
+  modalTitle.innerText = "Why are you cancelling?";
+  modalTitle.style.display = "block";
+
+  modalBody.innerHTML = `
+    <div style="padding: 0 8px;">
+      <p style="color: var(--gray-500); font-size: 0.9rem; margin-bottom: 20px;">Please select the most accurate reason for withdrawing this application. This helps us improve our filing process.</p>
+      
+      <div class="reason-list">
+        <div class="reason-option" onclick="selectCancellationReason(this, 'Change of mind / No longer interested')">
+          <div class="reason-dot"></div>
+          <div class="reason-text">Change of mind / No longer interested</div>
+        </div>
+        <div class="reason-option" onclick="selectCancellationReason(this, 'Incorrect information provided')">
+          <div class="reason-dot"></div>
+          <div class="reason-text">Incorrect information provided</div>
+        </div>
+        <div class="reason-option" onclick="selectCancellationReason(this, 'Duplicate application')">
+          <div class="reason-dot"></div>
+          <div class="reason-text">Duplicate application</div>
+        </div>
+        <div class="reason-option" onclick="selectCancellationReason(this, 'Found a better alternative')">
+          <div class="reason-dot"></div>
+          <div class="reason-text">Found a better alternative</div>
+        </div>
+        <div class="reason-option" onclick="selectCancellationReason(this, 'Other')">
+          <div class="reason-dot"></div>
+          <div class="reason-text">Other (Please specify below)</div>
+        </div>
+      </div>
+
+      <div id="otherReasonWrapper" style="display: none; margin-top: 16px; animation: slideInUp 0.3s ease;">
+        <label style="display: block; font-size: 0.8rem; font-weight: 700; color: var(--gray-500); margin-bottom: 8px; text-transform: uppercase;">Specify Reason</label>
+        <textarea id="customCancellationReason" placeholder="Please tell us more..." 
+                  style="width: 100%; min-height: 100px; padding: 12px; border: 2px solid var(--gray-200); border-radius: 12px; font-family: inherit; resize: none; outline: none; transition: border-color 0.2s;"></textarea>
+      </div>
+
+      <div style="margin-top: 32px; display: flex; gap: 12px;">
+        <button class="btn btn-outline-navy" style="flex: 1; justify-content: center;" onclick="closeModal()">Nevermind</button>
+        <button class="btn btn-primary" id="confirmCancelBtn" style="flex: 1; justify-content: center;" disabled onclick="confirmCancellation('${id}')">Confirm Cancellation</button>
+      </div>
+    </div>
+  `;
+
+  overlay.classList.add('active');
+};
+
+window.selectCancellationReason = function(el, reason) {
+  document.querySelectorAll('.reason-option').forEach(opt => opt.classList.remove('selected'));
+  el.classList.add('selected');
+  
+  const wrapper = document.getElementById('otherReasonWrapper');
+  const confirmBtn = document.getElementById('confirmCancelBtn');
+  confirmBtn.disabled = false;
+  
+  if (reason === 'Other') {
+    wrapper.style.display = 'block';
+    setTimeout(() => {
+      document.getElementById('customCancellationReason').focus();
+    }, 100);
+  } else {
+    wrapper.style.display = 'none';
+  }
+  
+  window.selectedReasonType = reason;
+};
+
+window.confirmCancellation = function(id) {
+  const s = submissions.find(sub => sub.id === id);
+  if (!s) return;
+
+  let finalReason = window.selectedReasonType;
+  if (finalReason === 'Other') {
+    const custom = document.getElementById('customCancellationReason').value.trim();
+    if (!custom) {
+      alert("Please specify your reason in the text area.");
+      return;
+    }
+    finalReason = custom;
+  }
+
+  s.status = "Cancelled";
+  s.cancellationReason = finalReason;
+  
+  closeModal();
+  showToast("Application cancelled successfully.");
+  navigateTo("user-dashboard");
+};
+
+// ===== SUBMISSION METHOD SELECTION =====
+window.showSubmissionMethodModal = function(typeId) {
+  const overlay = document.getElementById('modalOverlay');
+  const modalBody = document.getElementById('modalBody');
+  const modalTitle = document.getElementById('modalTitle');
+  
+  const typeMap = {
+    'patent-form': 'Patent Application',
+    'trademark-form': 'Trademark Application',
+    'copyright-form': 'Copyright Registration',
+    'utility-form': 'Utility Model Registration',
+    'industrial-form': 'Industrial Design Registration'
+  };
+  
+  const title = typeMap[typeId] || "New Submission";
+  modalTitle.innerText = "How would you like to proceed?";
+  modalTitle.style.display = "block";
+
+  modalBody.innerHTML = `
+    <div style="padding: 0 8px;">
+      <p style="color: var(--gray-500); font-size: 0.9rem; margin-bottom: 24px; text-align: center;">Pick the most convenient way for you to register your ${title}.</p>
+      
+      <div class="method-selection-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px;">
+        <div class="method-card" onclick="startSubmissionFlow('${typeId}', 'upload')" style="border: 2px solid var(--gray-100); border-radius: 16px; padding: 24px; cursor: pointer; transition: all 0.3s ease; text-align: center; background: white;">
+          <div style="width: 56px; height: 56px; background: var(--gray-50); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; color: var(--navy); font-size: 1.5rem;">
+            <i class="fa-solid fa-file-export"></i>
+          </div>
+          <h4 style="color: var(--navy); font-weight: 800; margin-bottom: 8px; font-size: 1rem;">Upload Completed Form</h4>
+          <p style="font-size: 0.8rem; color: var(--gray-500); line-height: 1.5;">Already filled out your application? Upload it here.</p>
+        </div>
+
+        <div class="method-card" onclick="startSubmissionFlow('${typeId}', 'online')" style="border: 2px solid var(--gray-100); border-radius: 16px; padding: 24px; cursor: pointer; transition: all 0.3s ease; text-align: center; background: white;">
+          <div style="width: 56px; height: 56px; background: var(--gray-50); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; color: var(--navy); font-size: 1.5rem;">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+          </div>
+          <h4 style="color: var(--navy); font-weight: 800; margin-bottom: 8px; font-size: 1rem;">Fill Out Online Form</h4>
+          <p style="font-size: 0.8rem; color: var(--gray-500); line-height: 1.5;">Complete your application directly in the system.</p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  overlay.classList.add('active');
+};
+
+function createSubmissionWizardSeed() {
+  return {
+    requirementUploads: {},
+    paymentRequested: false,
+    paymentVerified: false,
+    paymentProofUploaded: false,
+    certificateDelivery: "pickup",
+    privacyAgreement: "agree",
+  };
+}
+
+window.launchPatentOnlineForm = function() {
+  wizardData = createSubmissionWizardSeed();
+  selectedSubmissionId = null;
+  currentWizardStep = 1;
+  currentFormType = "patent";
+  submissionMethod = "online";
+
+  if (isLoggedIn) {
+    navigateTo("patent-form");
+    return;
+  }
+
+  navigateTo("forms", false, { formView: "patent-online" });
+};
+
+window.launchCopyrightOnlineForm = function() {
+  wizardData = createSubmissionWizardSeed();
+  selectedSubmissionId = null;
+  currentWizardStep = 1;
+  currentFormType = "copyright";
+  submissionMethod = "online";
+
+  if (isLoggedIn) {
+    navigateTo("copyright-form");
+    return;
+  }
+
+  navigateTo("forms", false, { formView: "copyright-online" });
+};
+
+window.launchUtilityOnlineForm = function() {
+  wizardData = createSubmissionWizardSeed();
+  selectedSubmissionId = null;
+  currentWizardStep = 1;
+  currentFormType = "utility";
+  submissionMethod = "online";
+
+  if (isLoggedIn) {
+    navigateTo("utility-form");
+    return;
+  }
+
+  navigateTo("forms", false, { formView: "utility-online" });
+};
+
+window.launchIndustrialOnlineForm = function() {
+  wizardData = createSubmissionWizardSeed();
+  selectedSubmissionId = null;
+  currentWizardStep = 1;
+  currentFormType = "industrial";
+  submissionMethod = "online";
+
+  if (isLoggedIn) {
+    navigateTo("industrial-form");
+    return;
+  }
+
+  navigateTo("forms", false, { formView: "industrial-online" });
+};
+
+function renderFormsPublicContent() {
+  if (currentParams.formView === "patent-online") {
+    currentFormType = "patent";
+    submissionMethod = "online";
+    return renderPatentGoogleForm("forms", "Forms");
+  }
+
+  if (currentParams.formView === "copyright-online") {
+    currentFormType = "copyright";
+    submissionMethod = "online";
+    return renderCopyrightGoogleForm("forms", "Forms");
+  }
+
+  if (currentParams.formView === "utility-online") {
+    currentFormType = "utility";
+    submissionMethod = "online";
+    return renderUtilityGoogleForm("forms", "Forms");
+  }
+
+  if (currentParams.formView === "industrial-online") {
+    currentFormType = "industrial";
+    submissionMethod = "online";
+    return renderIndustrialGoogleForm("forms", "Forms");
+  }
+
+  return renderForms();
+}
+
+window.startSubmissionFlow = function(typeId, method) {
+  wizardData = createSubmissionWizardSeed();
+  selectedSubmissionId = null;
+  currentWizardStep = 1;
+  submissionMethod = method;
+  closeModal();
+  navigateTo(typeId);
+};
+
+function handleFileUpload(input) {
+  wizardData.files = Array.from(input.files || []).map((file) => ({
+    name: file.name,
+    size: file.size,
+    type: file.type,
+  }));
+
+  const list =
+    document.getElementById("uploadStatus") || document.getElementById("fileList");
+  if (list) {
+    list.innerHTML = renderUploadedFiles();
+  }
+}
+
+window.handleRequirementUpload = function(key, input, formType = currentFormType) {
+  if (!input?.files?.length) return;
+  captureWizardData();
+  const file = input.files[0];
+  const uploads = ensureRequirementUploads(wizardData);
+  uploads[key] = {
+    name: file.name,
+    size: file.size,
+    type: file.type,
+    uploadedAt: new Date().toISOString(),
+  };
+  syncRequirementUploadsToFiles(formType, wizardData);
+  refreshWizard();
+  showToast(`Uploaded ${file.name} for the selected requirement.`, "success");
+};
+
+function handleDepositUpload(input) {
+  if (!input.files.length) return;
+  captureWizardData();
+  const f = input.files[0];
+  wizardData.depositFile = {
+    name: f.name,
+    size: f.size,
+    type: f.type,
+  };
+  wizardData.paymentProofUploaded = true;
+  wizardData.paymentVerified = false;
+  refreshWizard();
+  showToast("Proof of payment uploaded. Awaiting evaluator verification.", "success");
+  return;
+  status.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:12px;background:rgba(22,163,74,0.06);border:1px solid rgba(22,163,74,0.2);border-radius:8px">
+    <i class="fa-solid fa-circle-check" style="color:var(--green);font-size:1.2rem"></i>
+    <div style="flex:1">
+      <div style="font-size:.9rem;font-weight:600;color:var(--navy)">${f.name}</div>
+      <div style="font-size:.8rem;color:var(--gray-400)">${(f.size / 1024).toFixed(1)} KB — Proof of payment uploaded</div>
+    </div>
+    <span class="badge badge-approved" style="font-size:.65rem">VERIFIED</span>
+  </div>`;
+}
+
+window.handleSubmissionPaymentProofUpload = function(id, input) {
+  if (!input?.files?.length) return;
+  const submission = submissions.find((entry) => entry.id === id);
+  if (!submission) return;
+  const file = input.files[0];
+  submission.depositFile = {
+    name: file.name,
+    size: file.size,
+    type: file.type,
+    uploadedAt: new Date().toISOString(),
+  };
+  submission.paymentRequested = true;
+  submission.paymentProofUploaded = true;
+  submission.paymentVerified = false;
+  submission.status = "Payment Requested";
+  syncSubmissionWorkflowState(submission);
+  showToast("Proof of payment uploaded and sent for verification.", "success");
+  navigateTo("submission-detail");
+};
+
+function submitForm() {
+  captureWizardData();
+
+  const typeMap = {
+    patent: "Patent",
+    trademark: "Trademark",
+    copyright: "Copyright",
+    utility: "Utility Model",
+    industrial: "Industrial Design",
+  };
+  const prefix = {
+    patent: "PAT",
+    trademark: "TM",
+    copyright: "COP",
+    utility: "UM",
+    industrial: "ID",
+  };
+  const refNum = `PSU-${prefix[currentFormType]}-2026-${String(submissions.length + 1).padStart(3, "0")}`;
+
+  if (isPatentGoogleFlow()) {
+    const applicantName = [
+      wizardData.applicantFirstName,
+      wizardData.applicantMiddleName,
+      wizardData.applicantLastName,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+    const newPatentSubmission = {
+      id: refNum,
+      type: "Patent",
+      title: wizardData.title || "Untitled Patent Application",
+      applicant: applicantName || "Unnamed Applicant",
+      department: wizardData.applicantCompany || getCurrentUser().dept || "Patent Filing",
+      email: wizardData.applicantEmail || getCurrentUser().email || "",
+      contact: wizardData.applicantContact || "",
+      status: "Pending",
+      date: new Date().toISOString().split("T")[0],
+      description:
+        wizardData.supportingNotes ||
+        "Patent request generated through the guided Form 100 workflow.",
+      paymentRequested: false,
+      paymentProofUploaded: false,
+      paymentVerified: false,
+      frozen: false,
+      formStyle: "Form 100",
+      filingMethod: "Guided Online Form",
+      requirementUploads: { ...ensureRequirementUploads(wizardData) },
+      files: [...(wizardData.files || [])],
+      requiredDocuments: getRequiredDocumentsForType("patent"),
+      formData: { ...wizardData },
+    };
+
+    submissions.unshift(newPatentSubmission);
+
+    const patentConfirmationTarget =
+      currentPage === "forms"
+        ? document.getElementById("formsPublicContent")
+        : document.getElementById("main-content");
+    if (!patentConfirmationTarget) return;
+
+    patentConfirmationTarget.innerHTML = `
+      <div class="patent-confirmation-shell">
+        <div class="confirmation-screen">
+          <div class="check-circle"><i class="fa-solid fa-check"></i></div>
+          <h2>Patent request submitted</h2>
+          <p style="color:var(--gray-500)">The application was received and is now pending evaluator review. The final Form 100 preview is shown below.</p>
+          <div class="ref-number">${refNum}</div>
+          <p style="font-size:.85rem;color:var(--gray-400);margin-bottom:24px">Internal tracking reference for this guided submission.</p>
+          <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+            ${
+              currentPage === "forms"
+                ? `<button class="btn btn-primary" onclick="navigateTo('forms')"><i class="fa-solid fa-arrow-left"></i> Back to Forms</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('login')"><i class="fa-solid fa-right-to-bracket"></i> Login to Track</button>`
+                : `<button class="btn btn-primary" onclick="navigateTo('user-dashboard')"><i class="fa-solid fa-chart-line"></i> Go to Dashboard</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('user-submissions')"><i class="fa-solid fa-file-lines"></i> View Submissions</button>`
+            }
+          </div>
+        </div>
+
+        <div class="patent-gform-card patent-gform-card--sheet" style="margin-top:24px;">
+          ${renderPatentFormSheetBundle()}
+        </div>
+      </div>`;
+    return;
+  }
+
+  const newSub = {
+    id: refNum,
+    type: typeMap[currentFormType],
+    title: wizardData.title || `${typeMap[currentFormType]} Submission`,
+    applicant: wizardData.name || getCurrentUser().name,
+    department: wizardData.college || getCurrentUser().dept || "PSU Applicant",
+    email: wizardData.email || getCurrentUser().email || "",
+    contact: wizardData.contact || "",
+    status: "Pending",
+    date: new Date().toISOString().split("T")[0],
+    description: wizardData.desc || wizardData.description || wizardData.title || "Newly submitted application.",
+    paymentRequested: false,
+    paymentProofUploaded: false,
+    paymentVerified: false,
+    frozen: false,
+    requirementUploads: { ...ensureRequirementUploads(wizardData) },
+    files: [...(wizardData.files || [])],
+    requiredDocuments: getRequiredDocumentsForType(currentFormType),
+    registrationLane: wizardData.reglane || "",
+    formData: { ...wizardData },
+  };
+  submissions.unshift(newSub);
+
+  document.getElementById("main-content").innerHTML = `
+    <div class="confirmation-screen">
+      <div class="check-circle"><i class="fa-solid fa-check"></i></div>
+      <h2>Application Submitted Successfully!</h2>
+      <p style="color:var(--gray-500)">Your ${typeMap[currentFormType]} application has been received and is pending evaluator review.</p>
+      <div class="ref-number">${refNum}</div>
+      <p style="font-size:.85rem;color:var(--gray-400);margin-bottom:24px">Please save this reference number for tracking purposes.</p>
+      <div style="display:flex;gap:12px;justify-content:center">
+        <button class="btn btn-primary" onclick="navigateTo('user-dashboard')"><i class="fa-solid fa-chart-line"></i> Go to Dashboard</button>
+        <button class="btn btn-outline-navy" onclick="navigateTo('user-submissions')"><i class="fa-solid fa-file-lines"></i> View Submissions</button>
+      </div>
+    </div>`;
+}
+
+// ===== MARKETPLACE =====
+function renderAdminMarketplacePage() {
+  return `
+    <div class="page-header">
+      <h1>Market Listing</h1>
+      <p>Manage innovation listings that appear in the public marketplace.</p>
+    </div>
+
+    <div class="stats-cards" style="margin-bottom:24px;">
+      <div class="stat-card">
+        <div class="stat-card-icon blue"><i class="fa-solid fa-store"></i></div>
+        <div class="stat-card-info"><h3>${marketplaceItems.length}</h3><p>Total Listings</p></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-icon green"><i class="fa-solid fa-certificate"></i></div>
+        <div class="stat-card-info"><h3>${marketplaceItems.filter((item) => item.type === "Patent").length}</h3><p>Patent Listings</p></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-icon yellow"><i class="fa-solid fa-bullhorn"></i></div>
+        <div class="stat-card-info"><h3>${marketplaceItems.filter((item) => item.college === "External" || String(item.college || "").toLowerCase().includes("external")).length}</h3><p>External Listings</p></div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-header">
+        <h3>All Product Listings</h3>
+        <button class="btn btn-primary" onclick="showMarketListingModal()"><i class="fa-solid fa-plus"></i> Add Listing</button>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Product Title</th>
+              <th>IP Type</th>
+              <th>Inventor / Lead</th>
+              <th>College / External</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              marketplaceItems.length
+                ? marketplaceItems
+                    .slice()
+                    .sort((a, b) => a.id - b.id)
+                    .map(
+                      (item) => `
+                <tr>
+                  <td><strong>#${item.id}</strong></td>
+                  <td>${item.title}</td>
+                  <td>${typeBadge(item.type)}</td>
+                  <td>${item.inventor}</td>
+                  <td>${item.college}</td>
+                  <td>
+                    <div class="action-btns">
+                      <button class="btn btn-sm btn-outline-navy" onclick="showInnovationDetail(${item.id})"><i class="fa-solid fa-eye"></i> View</button>
+                      <button class="btn btn-sm btn-secondary" onclick="showMarketListingModal(${item.id})"><i class="fa-solid fa-pen"></i> Edit</button>
+                      <button class="btn btn-sm btn-outline-danger" onclick="deleteMarketListing(${item.id})"><i class="fa-solid fa-trash"></i> Delete</button>
+                    </div>
+                  </td>
+                </tr>`,
+                    )
+                    .join("")
+                : '<tr><td colspan="6" style="text-align:center;padding:48px;color:var(--gray-400);">No market listings available.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function getMarketplaceIconForType(type) {
+  const icons = {
+    Patent: "fa-solid fa-lightbulb",
+    Trademark: "fa-solid fa-stamp",
+    Copyright: "fa-solid fa-copyright",
+    "Utility Model": "fa-solid fa-gears",
+    "Industrial Design": "fa-solid fa-pen-ruler",
+  };
+  return icons[type] || "fa-solid fa-store";
+}
+
+window.showMarketListingModal = function(id = null) {
+  const isEdit = id !== null;
+  const item = isEdit
+    ? marketplaceItems.find((entry) => entry.id === id)
+    : {
+        title: "",
+        type: "Patent",
+        inventor: "",
+        college: "College of Engineering",
+        description: "",
+        contactPerson: "",
+        contactEmail: "",
+        image: "",
+      };
+  if (!item) return;
+
+  document.getElementById("modalTitle").textContent = isEdit
+    ? "Edit Market Listing"
+    : "Add Market Listing";
+  document.getElementById("modalBody").innerHTML = `
+    <form onsubmit="saveMarketListing(event, ${id === null ? "null" : id})">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Product Title *</label>
+          <input type="text" id="marketTitle" value="${escapeHtml(item.title || "")}" required />
+        </div>
+        <div class="form-group">
+          <label>IP Type *</label>
+          <select id="marketType" required>
+            <option value="Patent" ${item.type === "Patent" ? "selected" : ""}>Patent</option>
+            <option value="Trademark" ${item.type === "Trademark" ? "selected" : ""}>Trademark</option>
+            <option value="Copyright" ${item.type === "Copyright" ? "selected" : ""}>Copyright</option>
+            <option value="Utility Model" ${item.type === "Utility Model" ? "selected" : ""}>Utility Model</option>
+            <option value="Industrial Design" ${item.type === "Industrial Design" ? "selected" : ""}>Industrial Design</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Inventor / Lead *</label>
+          <input type="text" id="marketInventor" value="${escapeHtml(item.inventor || "")}" required />
+        </div>
+        <div class="form-group">
+          <label>College / External *</label>
+          <input type="text" id="marketCollege" value="${escapeHtml(item.college || "")}" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Contact Person</label>
+          <input type="text" id="marketContactPerson" value="${escapeHtml(item.contactPerson || item.inventor || "")}" />
+        </div>
+        <div class="form-group">
+          <label>Contact Email</label>
+          <input type="email" id="marketContactEmail" value="${escapeHtml(item.contactEmail || "")}" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Short Description *</label>
+        <textarea id="marketDescription" rows="4" required>${escapeHtml(item.description || "")}</textarea>
+      </div>
+      <div class="form-group">
+        <label>Image Path / URL</label>
+        <input type="text" id="marketImage" value="${escapeHtml(item.image || "")}" placeholder="images/your-image.png" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:24px;">
+        <button type="button" class="btn btn-outline-navy" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">${isEdit ? "Save Changes" : "Create Listing"}</button>
+      </div>
+    </form>
+  `;
+  document.getElementById("modalOverlay").classList.add("active");
+};
+
+window.saveMarketListing = function(event, id) {
+  event.preventDefault();
+
+  const title = document.getElementById("marketTitle").value.trim();
+  const type = document.getElementById("marketType").value;
+  const inventor = document.getElementById("marketInventor").value.trim();
+  const college = document.getElementById("marketCollege").value.trim();
+  const description = document.getElementById("marketDescription").value.trim();
+  const contactPerson =
+    document.getElementById("marketContactPerson").value.trim() || inventor;
+  const contactEmail = document.getElementById("marketContactEmail").value.trim();
+  const image = document.getElementById("marketImage").value.trim();
+
+  if (!title || !type || !inventor || !college || !description) {
+    showToast("Please complete all required listing fields.");
+    return;
+  }
+
+  const currentUser = getCurrentUser();
+  if (id !== null && id !== undefined && id !== "null") {
+    const entry = marketplaceItems.find((item) => item.id === id);
+    if (!entry) return;
+    Object.assign(entry, {
+      title,
+      fullTitle: entry.fullTitle || title.toUpperCase(),
+      type,
+      inventor,
+      college,
+      description,
+      longDescription: entry.longDescription || description,
+      contactPerson,
+      contactEmail: contactEmail || entry.contactEmail || "techtransfer@psu.edu.ph",
+      image: image || entry.image || "images/psu_logo_main.png",
+      icon: entry.icon || getMarketplaceIconForType(type),
+    });
+    addAuditLog({
+      accountName: currentUser.name,
+      action: "Updated Listing",
+      record: `Listing #${entry.id}`,
+      details: `Updated the market listing for ${entry.title}.`,
+      module: "Market Listing",
+    });
+    showToast("Market listing updated successfully.");
+  } else {
+    const nextId = marketplaceItems.length
+      ? Math.max(...marketplaceItems.map((item) => item.id)) + 1
+      : 1;
+    marketplaceItems.push({
+      id: nextId,
+      title,
+      fullTitle: title.toUpperCase(),
+      type,
+      inventor,
+      college,
+      description,
+      longDescription: description,
+      features: [],
+      businessPotential:
+        "Commercial potential assessment is pending admin enrichment.",
+      contactPerson,
+      contactEmail: contactEmail || "techtransfer@psu.edu.ph",
+      year: new Date().getFullYear(),
+      icon: getMarketplaceIconForType(type),
+      image: image || "images/psu_logo_main.png",
+    });
+    addAuditLog({
+      accountName: currentUser.name,
+      action: "Added Listing",
+      record: `Listing #${nextId}`,
+      details: `Added a new market listing for ${title}.`,
+      module: "Market Listing",
+    });
+    showToast("Market listing added successfully.");
+  }
+
+  closeModal();
+  renderDashboardContent("admin-marketplace");
+};
+
+window.deleteMarketListing = function(id) {
+  const entry = marketplaceItems.find((item) => item.id === id);
+  if (!entry) return;
+  if (!confirm(`Delete market listing "${entry.title}"?`)) return;
+
+  const index = marketplaceItems.findIndex((item) => item.id === id);
+  marketplaceItems.splice(index, 1);
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: "Deleted Listing",
+    record: `Listing #${id}`,
+    details: `Deleted the market listing for ${entry.title}.`,
+    module: "Market Listing",
+  });
+  showToast("Market listing deleted.");
+  renderDashboardContent("admin-marketplace");
+};
+
+function renderMarketplace() {
+  return `
+    ${renderBackNav()}
+    <div class="page-header"><h1>Innovation Marketplace</h1><p>Discover and connect with PSU innovations and research outputs.</p></div>
+    <div class="marketplace-layout">
+      <div class="filter-panel">
+        <h3><i class="fa-solid fa-filter"></i> Filters</h3>
+        <div class="filter-group"><label>Type</label>
+          <select id="mpFilterType" onchange="filterMarketplace()"><option value="All">All Types</option><option>Patent</option><option>Utility Model</option><option>Industrial Design</option><option>Trademark</option><option>Copyright</option></select></div>
+        <div class="filter-group"><label>College</label>
+          <select id="mpFilterCollege" onchange="filterMarketplace()"><option value="All">All Colleges</option><option>College of Engineering</option><option>College of Sciences</option><option>College of Agriculture</option><option>College of Arts</option></select></div>
+      </div>
+      <div>
+        <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="mpSearch" placeholder="Search innovations..." oninput="filterMarketplace()" /></div>
+        <div class="innovation-grid" id="innovationGrid">${renderInnovationCards(marketplaceItems)}</div>
+      </div>
+    </div>`;
+}
+
+function renderInnovationCards(items) {
+  return items
+    .map(
+      (item) => `
+    <div class="innovation-card" onclick="showInnovationDetail(${item.id})">
+      <div class="innovation-card-img" ${item.image ? `style="background:url('${item.image}') center/cover no-repeat"` : ""}>${!item.image ? `<i class="${item.icon}"></i>` : ""}</div>
+      <div class="innovation-card-body">
+        <h4>${item.title}</h4>
+        <div class="innovation-meta">${typeBadge(item.type)} <span><i class="fa-solid fa-user"></i> ${item.inventor}</span> <span><i class="fa-solid fa-building-columns"></i> ${item.college}</span></div>
+        <p>${item.description.substring(0, 100)}...</p>
+        <span class="learn-more">Learn More <i class="fa-solid fa-arrow-right"></i></span>
+      </div>
+    </div>`,
+    )
+    .join("");
+}
+
+function filterMarketplace() {
+  const type = document.getElementById("mpFilterType")?.value || "All";
+  const college = document.getElementById("mpFilterCollege")?.value || "All";
+  const search = document.getElementById("mpSearch")?.value.toLowerCase() || "";
+  let filtered = marketplaceItems.filter((item) => {
+    if (type !== "All" && item.type !== type) return false;
+    if (college !== "All" && item.college !== college) return false;
+    if (
+      search &&
+      !item.title.toLowerCase().includes(search) &&
+      !item.description.toLowerCase().includes(search)
+    )
+      return false;
+    return true;
+  });
+  document.getElementById("innovationGrid").innerHTML = filtered.length
+    ? renderInnovationCards(filtered)
+    : '<p style="grid-column:1/-1;text-align:center;color:var(--gray-400);padding:60px 0">No innovations found matching your criteria.</p>';
+}
+
+// In-memory store for expressed interests (prototype only)
+let userInterests = [];
+
+function showInnovationDetail(id) {
+  const item = marketplaceItems.find((i) => i.id === id);
+  if (!item) return;
+
+  const isInterested = userInterests.includes(id);
+  const modalCard = document.querySelector(".modal-card");
+  if (modalCard) modalCard.classList.add("xl");
+
+  document.getElementById("modalTitle").style.display = "none"; // Custom title inside body
+  document.getElementById("modalBody").innerHTML = `
+    <div class="ip-detail-scroll">
+      <div class="ip-detail-grid">
+        <!-- Main Content -->
+        <div class="ip-detail-main">
+          <div class="ip-detail-header-group">
+            <h1 class="ip-detail-title-large">${item.fullTitle || item.title}</h1>
+            <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
+              ${typeBadge(item.type)}
+              <span class="interest-badge"><i class="fa-solid fa-eye"></i> 124 Views</span>
+              ${isInterested ? '<span class="badge badge-approved"><i class="fa-solid fa-check-double"></i> Interest Sent</span>' : ''}
+            </div>
+          </div>
+
+          <section>
+            <span class="ip-detail-section-label">Description</span>
+            <p class="ip-detail-text">${item.longDescription || item.description}</p>
+          </section>
+
+          <section>
+            <span class="ip-detail-section-label">Innovative Features and Benefits:</span>
+            <ul class="ip-detail-features-list">
+              ${(item.features || []).map((f) => `<li class="ip-detail-text"><i class="fa-solid fa-circle-check" style="color:var(--green); margin-right:10px;"></i> ${f}</li>`).join("")}
+            </ul>
+          </section>
+
+          <section>
+            <span class="ip-detail-section-label">Business Potential:</span>
+            <p class="ip-detail-text">${item.businessPotential || "High potential for commercialization and industry licensing within its respective sector."}</p>
+          </section>
+
+          <footer class="detail-footer-contact">
+            Interested in this technology? Connect with the inventors to discuss licensing, partnerships, or acquisition.
+          </footer>
+        </div>
+
+        <!-- Sidebar / Visuals -->
+        <div class="ip-detail-side">
+          <div class="ip-product-visual" style="background-image: url('${item.image}')"></div>
+          <p style="text-align:center; font-size:0.9rem; color:#666; font-weight:600; margin-top:-10px">
+            ${item.title.split(" ").slice(0, 2).join(" ")} visual
+          </p>
+
+          <div class="inquiry-box" style="background:var(--gray-50); border:1.5px solid var(--gray-200); border-radius:16px; padding:24px; margin-top:10px;">
+            <h4 style="margin-bottom:12px; color:var(--navy);">Express Commercial Interest</h4>
+            <p style="font-size:0.85rem; color:var(--gray-500); margin-bottom:20px;">Send an official notification to <strong>${item.inventor}</strong> expressing your interest in this IP.</p>
+            
+            <button class="interest-btn ${isInterested ? 'active' : ''}" style="width:100%; justify-content:center;" onclick="toggleInterest(${item.id})">
+              <i class="fa-solid ${isInterested ? 'fa-check' : 'fa-handshake'}"></i>
+              ${isInterested ? 'Interest Expressed' : 'Express Interest'}
+            </button>
+            
+            <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--gray-200);">
+              <span style="font-size:0.75rem; color:var(--gray-400); font-weight:700; text-transform:uppercase;">Contact Person:</span>
+              <div style="font-weight:700; font-size:0.9rem; color:var(--navy); margin-top:4px;">${item.contactPerson || item.inventor}</div>
+              <a href="mailto:${item.contactEmail || "techtransfer@psu.edu.ph"}" style="font-size:0.85rem; color:var(--gold-dark);">${item.contactEmail || "techtransfer@psu.edu.ph"}</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById("modalOverlay").classList.add("active");
+}
+
+window.toggleInterest = function(id) {
+  const idx = userInterests.indexOf(id);
+  if (idx === -1) {
+    userInterests.push(id);
+    showToast("Commercial interest notification sent to inventor!");
+  } else {
+    userInterests.splice(idx, 1);
+    showToast("Interest notification withdrawn.");
+  }
+  showInnovationDetail(id);
+};
+
+
+function closeModal() {
+  document.getElementById("modalOverlay").classList.remove("active");
+  const modalCard = document.querySelector(".modal-card");
+  if (modalCard) modalCard.classList.remove("xl");
+  // Reset title display for regular modals
+  document.getElementById("modalTitle").style.display = "block";
+}
+
+// ===== AUDIT LOG =====
+function renderAuditTableRows(logs) {
+  if (!logs.length) {
+    return '<tr><td colspan="5" style="text-align:center;padding:48px;color:var(--gray-400);">No audit entries match the current filters.</td></tr>';
+  }
+
+  return logs
+    .map(
+      (log) => `
+        <tr>
+          <td>${log.timestamp}</td>
+          <td>${getAuditAccountName(log)}</td>
+          <td><span class="badge badge-review">${log.action}</span></td>
+          <td>${getAuditRecord(log)}</td>
+          <td>${getAuditDetails(log)}</td>
+        </tr>`,
+    )
+    .join("");
+}
+
+function renderAuditLog() {
+  const visibleLogs = getVisibleAuditLogs(currentRole);
+  const actions = Array.from(new Set(visibleLogs.map((log) => log.action))).sort();
+  return `
+    <div class="page-header"><h1>Audit Log</h1><p>Track account activity, case handling, listings, and announcement updates.</p></div>
+    <div class="audit-filters">
+      <div class="form-group"><label>From Date</label><input type="date" id="auditFrom" /></div>
+      <div class="form-group"><label>To Date</label><input type="date" id="auditTo" /></div>
+      <div class="form-group"><label>Action</label>
+        <select id="auditAction" onchange="filterAudit()"><option value="All">All Actions</option>${actions
+          .map((action) => `<option value="${action}">${action}</option>`)
+          .join("")}</select></div>
+      ${canExportAudit() ? '<button class="btn btn-primary btn-sm" style="margin-top:auto" onclick="exportCSV()"><i class="fa-solid fa-download"></i> Export CSV</button>' : ""}
+    </div>
+    <div class="table-container"><div class="table-responsive"><table class="data-table" id="auditTable"><thead><tr><th>Timestamp</th><th>Account Name</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody>
+      ${renderAuditTableRows(visibleLogs)}
+    </tbody></table></div></div>`;
+}
+
+function filterAudit() {
+  const from = document.getElementById("auditFrom").value;
+  const to = document.getElementById("auditTo").value;
+  const action = document.getElementById("auditAction").value;
+  const filtered = getVisibleAuditLogs(currentRole).filter((log) => {
+    const logDate = String(log.timestamp || "").slice(0, 10);
+    if (from && logDate < from) return false;
+    if (to && logDate > to) return false;
+    if (action !== "All" && log.action !== action) return false;
+    return true;
+  });
+  const tbody = document.querySelector("#auditTable tbody");
+  if (tbody) {
+    tbody.innerHTML = renderAuditTableRows(filtered);
+  }
+}
+
+function exportCSV() {
+  if (!canExportAudit()) {
+    showToast("Only the admin can export the audit trail.");
+    return;
+  }
+  let csv = "Timestamp,Account Name,Action,Record,Details\n";
+  getVisibleAuditLogs(currentRole).forEach((log) => {
+    csv += `"${log.timestamp}","${getAuditAccountName(log)}","${log.action}","${getAuditRecord(log)}","${getAuditDetails(log)}"\n`;
+  });
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "audit_log.csv";
+  a.click();
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: "Exported Audit",
+    record: "audit_log.csv",
+    details: "Exported the current audit log to CSV.",
+    module: "Audit Log",
+  });
+  showToast("CSV file exported successfully!");
+}
+
+// ===== EXTRA PAGES =====
+function getTrackingSteps(status) {
+  const stepOrder = [
+    "Submitted",
+    "Payment Verified",
+    "Under Review",
+    "Forwarded to IPOPHL",
+    "Registered",
+  ];
+  const statusMap = {
+    Pending: 0,
+    "Awaiting Documents": 0,
+    "Under Review": 2,
+    Validated: 3,
+    "Payment Requested": 1,
+    Approved: 4,
+    Rejected: -1,
+    Archived: -1,
+  };
+  const activeIdx = statusMap[status] ?? 0;
+  return stepOrder.map((label, i) => {
+    let cls = "pending",
+      icon = "fa-circle";
+    if (activeIdx < 0) {
+      cls = i === 0 ? "completed" : "pending";
+    } else if (i < activeIdx) {
+      cls = "completed";
+      icon = "fa-check";
+    } else if (i === activeIdx) {
+      cls = "active";
+      icon = "fa-circle-dot";
+    }
+    return { label, cls, icon };
+  });
+}
+
+function getPreciseSubmissionSteps(s) {
+  const isCR = s.type === "Copyright";
+  const flow = isCR ? COPYRIGHT_OPERATION_FLOW : IPOPHL_OPERATION_FLOW;
+  const activeIdx = isCR ? getCopyrightStageIndex(s) : getIPOPHLStageIndex(s);
+  const approved = s.status === "Approved";
+  const closed = s.status === "Rejected" || s.status === "Archived";
+
+  return flow.map((step, i) => {
+    let cls = "pending",
+      icon = "fa-circle";
+    if (approved) {
+      cls = "completed";
+      icon = "fa-check";
+    } else if (closed) {
+      cls = i === 0 ? "completed" : "pending";
+      icon = i === 0 ? "fa-check" : "fa-circle";
+    } else if (i < activeIdx) {
+      cls = "completed";
+      icon = "fa-check";
+    } else if (i === activeIdx) {
+      cls = "active";
+      icon = "fa-circle-dot";
+    }
+    return { label: step.title, cls, icon };
+  });
+}
+
+function getStatusCounts() {
+  const visible = getVisibleSubmissions("applicant");
+  const counts = {
+    All: visible.length,
+    Pending: 0,
+    "Under Review": 0,
+    Validated: 0,
+    "Payment Requested": 0,
+    Approved: 0,
+    Rejected: 0,
+    "Awaiting Documents": 0,
+    Draft: 0,
+    ActionRequired: 0,
+  };
+  visible.forEach((s) => {
+    if (counts[s.status] !== undefined) counts[s.status]++;
+    if (s.status === "Awaiting Documents" || s.status === "Payment Requested")
+      counts.ActionRequired++;
+  });
+  return counts;
+}
+
+function renderUserSubmissions() {
+  const counts = getStatusCounts();
+  const statuses = [
+    { id: "All", label: "All" },
+    { id: "Pending", label: "Pending" },
+    { id: "Under Review", label: "Reviewing" },
+    { id: "Validated", label: "Validated" },
+    { id: "Payment Requested", label: "Payment" },
+    { id: "Approved", label: "Approved" },
+    { id: "Rejected", label: "Rejected" },
+    { id: "ActionRequired", label: "Action Needed" },
+    { id: "Draft", label: "Saved Draft" },
+  ];
+
+  return `
+    ${renderBackNav()}
+    <div class="page-header">
+      <h1>My IP Applications</h1>
+      <p>Manage and track your innovations through the university's filing pipeline.</p>
+    </div>
+    
+    <div class="user-controls-bar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:20px; flex-wrap:wrap; background:white; padding:16px 20px; border-radius:12px; border:1px solid var(--gray-100);">
+      <div style="display:flex; gap:12px; align-items:center; flex:1; flex-wrap:wrap;">
+        <div class="search-box" style="max-width:300px; width:100%; position:relative;">
+          <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--gray-400);"></i>
+          <input type="text" id="userSearchInput" placeholder="Search title or ID..." value="${userSearchQuery}" 
+                 oninput="userSearchQuery=this.value; renderUserSubmissionsTable()"
+                 style="padding-left:42px; width:100%; height:42px; border-radius:10px; border:1.5px solid var(--gray-200); outline:none;">
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px;">
+          <select id="userPeriodSelect" onchange="userPeriod=this.value; renderUserSubmissionsTable()" 
+                  style="height:42px; border-radius:10px; border:1.5px solid var(--gray-200); padding:0 12px; font-weight:600; color:var(--navy); outline:none; background:var(--gray-50);">
+            <option value="All" ${userPeriod === "All" ? "selected" : ""}>All Time</option>
+            <option value="Recent" ${userPeriod === "Recent" ? "selected" : ""}>Recent (30 Days)</option>
+            <option value="ThisYear" ${userPeriod === "ThisYear" ? "selected" : ""}>This Year</option>
+            <option value="Custom" ${userPeriod === "Custom" ? "selected" : ""}>Custom Range...</option>
+          </select>
+
+          <div id="customDateRange" style="display:${userPeriod === "Custom" ? "flex" : "none"}; align-items:center; gap:8px; background:white; padding:0 12px; border:1.5px solid var(--gold-light); border-radius:10px; height:42px;">
+            <span style="font-size:0.7rem; font-weight:700; color:var(--gray-400); text-transform:uppercase;">From:</span>
+            <input type="date" id="dateFrom" style="border:none; background:none; font-size:0.8rem; font-weight:600; color:var(--navy); outline:none;" onchange="renderUserSubmissionsTable()">
+            <span style="font-size:0.7rem; font-weight:700; color:var(--gray-400); text-transform:uppercase;">To:</span>
+            <input type="date" id="dateTo" style="border:none; background:none; font-size:0.8rem; font-weight:600; color:var(--navy); outline:none;" onchange="renderUserSubmissionsTable()">
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:12px;">
+        <select class="filter-select" onchange="userFilterType=this.value; renderUserSubmissionsTable()" 
+                style="height:42px; border-radius:10px; border:1.5px solid var(--gray-200); padding:0 12px; font-weight:600; color:var(--navy); outline:none;">
+          <option value="All" ${userFilterType === "All" ? "selected" : ""}>All IP Types</option>
+          <option value="Patent" ${userFilterType === "Patent" ? "selected" : ""}>Patent</option>
+          <option value="Trademark" ${userFilterType === "Trademark" ? "selected" : ""}>Trademark</option>
+          <option value="Copyright" ${userFilterType === "Copyright" ? "selected" : ""}>Copyright</option>
+          <option value="Utility Model" ${userFilterType === "Utility Model" ? "selected" : ""}>Utility Model</option>
+          <option value="Industrial Design" ${userFilterType === "Industrial Design" ? "selected" : ""}>Industrial Design</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="status-hub-container">
+      <div class="status-hub-bar">
+        ${statuses
+          .map(
+            (st) => `
+          <div class="status-tab ${userFilterStatus === st.id ? "active" : ""}" 
+               onclick="filterUserStatus('${st.id}')">
+            ${st.label} <span class="tab-count">${counts[st.id]}</span>
+          </div>
+        `,
+          )
+          .join("")}
+      </div>
+    </div>
+
+    <div id="userSubmissionsList">
+      ${renderUserSubmissionsTable()}
+    </div>
+  `;
+}
+
+function renderUserSubmissionsTable(filterType, filterStatus, searchQuery) {
+  try {
+    let filtered = [...getVisibleSubmissions("applicant")];
+
+    const ft = filterType || userFilterType;
+    const fs = filterStatus || userFilterStatus;
+    const sq = searchQuery !== undefined ? searchQuery : userSearchQuery;
+
+    // Period filtering
+    const customRange = document.getElementById('customDateRange');
+    if (customRange) customRange.style.display = userPeriod === "Custom" ? "flex" : "none";
+
+    let dateLimit = null;
+    if (userPeriod === "Recent") {
+      dateLimit = new Date();
+      dateLimit.setDate(dateLimit.getDate() - 30);
+    } else if (userPeriod === "ThisYear") {
+      dateLimit = new Date(new Date().getFullYear(), 0, 1);
+    }
+
+    if (dateLimit) {
+      filtered = filtered.filter(s => new Date(s.date) >= dateLimit);
+    }
+
+    const dateFrom = document.getElementById('dateFrom')?.value;
+    const dateTo = document.getElementById('dateTo')?.value;
+
+    if (userPeriod === "Custom") {
+      if (dateFrom) {
+        filtered = filtered.filter(s => new Date(s.date) >= new Date(dateFrom));
+      }
+      if (dateTo) {
+        filtered = filtered.filter(s => new Date(s.date) <= new Date(dateTo));
+      }
+    }
+
+    if (ft && ft !== "All") filtered = filtered.filter((s) => s.type === ft);
+    
+    if (fs === "ActionRequired") {
+      filtered = filtered.filter(
+        (s) => s.status === "Awaiting Documents" || s.status === "Payment Requested",
+      );
+    } else if (fs && fs !== "All") {
+      filtered = filtered.filter((s) => s.status === fs);
+    }
+
+    if (sq) {
+      const q = sq.toLowerCase();
+      filtered = filtered.filter(
+        (s) =>
+          s.id.toLowerCase().includes(q) || s.title.toLowerCase().includes(q),
+      );
+    }
+
+    if (dateFrom) {
+      filtered = filtered.filter(s => new Date(s.date) >= new Date(dateFrom));
+    }
+    if (dateTo) {
+      filtered = filtered.filter(s => new Date(s.date) <= new Date(dateTo));
+    }
+
+    if (!filtered.length) {
+      return `
+        <div style="text-align:center; padding:60px 0; background:white; border-radius:12px; border:2px dashed var(--gray-200);">
+          <i class="fa-solid fa-inbox" style="font-size:3rem; color:var(--gray-200); margin-bottom:16px;"></i>
+          <h3 style="color:var(--gray-400);">No matching cases found</h3>
+          <p style="color:var(--gray-400); font-size:0.9rem;">Try adjusting your filters or search query.</p>
+        </div>`;
+    }
+
+    return filtered
+      .map((s) => {
+        const isCR = s.type === "Copyright";
+        const flow = isCR ? COPYRIGHT_OPERATION_FLOW : IPOPHL_OPERATION_FLOW;
+        const stageIdx = isCR
+          ? getCopyrightStageIndex(s)
+          : getIPOPHLStageIndex(s);
+        const steps = getPreciseSubmissionSteps(s);
+        const totalStages = flow.length;
+        const currentStepObj = flow[stageIdx] || (flow.length ? flow[0] : null);
+
+        const frozen = s.status === "Approved";
+        const needsAction =
+          s.status === "Awaiting Documents" || s.status === "Payment Requested";
+
+        return `
+      <div class="case-card ${needsAction ? "needs-action" : ""}" style="margin-bottom:20px; background:white; border-radius:12px; border:1px solid var(--gray-200); overflow:hidden; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
+        <div class="case-card-header" style="padding:20px 24px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; background:${needsAction ? "rgba(239, 68, 68, 0.02)" : "white"}" onclick="this.nextElementSibling.classList.toggle('hidden'); this.querySelector('.chevron-icon').classList.toggle('fa-rotate-180')">
+          <div style="display:flex; align-items:center; gap:16px;">
+            <div class="case-type-icon" style="width:40px; height:40px; border-radius:10px; background:var(--gray-50); display:flex; align-items:center; justify-content:center; color:var(--navy);">
+              <i class="fa-solid ${isCR ? "fa-copyright" : s.type === "Trademark" ? "fa-stamp" : "fa-lightbulb"}"></i>
+            </div>
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                <h3 style="font-size:1.05rem; font-weight:800; color:var(--navy); margin:0">${s.title}</h3>
+                ${typeBadge(s.type)}
+                ${needsAction ? '<span class="badge badge-rejected" style="font-size:0.7rem;"><i class="fa-solid fa-triangle-exclamation"></i> ACTION REQUIRED</span>' : ""}
+              </div>
+              <div style="font-size:0.85rem; color:var(--gray-500); display:flex; align-items:center; gap:12px;">
+                <span><i class="fa-solid fa-hashtag" style="font-size:0.75rem; margin-right:4px;"></i>${s.id}</span>
+                <span><i class="fa-solid fa-calendar" style="font-size:0.75rem; margin-right:4px;"></i>Filed ${s.date}</span>
+                <span style="color:var(--gold-dark); font-weight:600;"><i class="fa-solid fa-layer-group" style="font-size:0.75rem; margin-right:4px;"></i>Step ${stageIdx + 1} of ${totalStages}</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:20px;">
+            <div style="text-align:right;">
+              ${statusBadge(s.status)}
+              <div style="font-size:0.75rem; color:var(--gray-400); margin-top:4px;">Last updated: Just now</div>
+            </div>
+            <i class="fa-solid fa-chevron-down chevron-icon"></i>
+          </div>
+        </div>
+        
+        <div class="case-detail-panel hidden" style="border-top:1px solid var(--gray-100);">
+          <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:24px; margin-top:24px;">
+            <div class="workflow-visual">
+              <h4 style="font-size:0.9rem; color:var(--navy); font-weight:700; margin-bottom:16px; display:flex; align-items:center; gap:8px;">
+                <i class="fa-solid fa-diagram-project" style="color:var(--gold);"></i> Submission Progress
+              </h4>
+              <div class="tracking-timeline">
+                ${steps
+                  .map(
+                    (step, idx) => {
+                      const isCompleted = idx < stageIdx;
+                      const isCurrent = idx === stageIdx;
+                      const statusClass = isCompleted ? "completed" : isCurrent ? "current" : "";
+                      return `
+                  <div class="tracking-step ${statusClass}">
+                    <div class="step-dot">${isCompleted ? '<i class="fa-solid fa-check"></i>' : idx + 1}</div>
+                    <div class="step-info">
+                      <div style="font-size:0.85rem; font-weight:700; color:${isCurrent ? "var(--gold-dark)" : "var(--navy)"}">${step.label}</div>
+                      ${isCurrent ? `<div style="font-size:0.75rem; color:var(--gray-500); margin-top:4px;">${currentStepObj.description}</div>` : ""}
+                    </div>
+                  </div>`;
+                    },
+                  )
+                  .join("")}
+              </div>
+              
+              ${
+                currentStepObj
+                  ? `
+                <div class="current-step-detail" style="margin-top:20px; padding:16px; background:white; border-radius:8px; border:1px solid var(--gray-200);">
+                  <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                    <span style="font-size:0.75rem; font-weight:700; color:var(--gold-dark); text-transform:uppercase; letter-spacing:0.5px;">Current Stage Detail</span>
+                    <span style="font-size:0.75rem; color:var(--gray-400);">Responsible: ${currentStepObj.lane}</span>
+                  </div>
+                  <h5 style="font-size:0.95rem; font-weight:700; color:var(--navy); margin-bottom:8px;">${currentStepObj.title}</h5>
+                  <p style="font-size:0.85rem; color:var(--gray-600); line-height:1.5; margin:0;">${currentStepObj.description}</p>
+                </div>
+              `
+                  : ""
+              }
+            </div>
+            
+            <div class="case-meta-sidebar">
+              <h4 style="font-size:0.9rem; color:var(--navy); font-weight:700; margin-bottom:16px;">Quick Info</h4>
+              <div style="display:flex; flex-direction:column; gap:12px;">
+                <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                  <span style="color:var(--gray-500);">Assigned Specialist</span>
+                  <span style="font-weight:600; color:var(--navy);">${getAssignedReviewerName(s)}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                  <span style="color:var(--gray-500);">Intellectual Property</span>
+                  <span style="font-weight:600; color:var(--navy);">${s.type}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                  <span style="color:var(--gray-500);">College / Dept</span>
+                  <span style="font-weight:600; color:var(--navy);">${s.department || "N/A"}</span>
+                </div>
+                <div style="border-top:1px solid var(--gray-200); margin:8px 0; padding-top:12px;">
+                  <button class="btn btn-sm btn-outline-navy" style="width:100%; justify-content:center;" onclick="viewSubmission('${s.id}')">
+                    <i class="fa-solid fa-circle-info"></i> Full Details & History
+                  </button>
+                  ${
+                    s.status === "Draft"
+                      ? `
+                    <button class="btn btn-sm btn-primary" style="width:100%; justify-content:center; margin-top:8px;" onclick="resumeDraft('${s.id}')">
+                      <i class="fa-solid fa-play"></i> Resume Application
+                    </button>
+                  `
+                      : ""
+                  }
+                  ${
+                    needsAction
+                      ? `
+                    <button class="btn btn-sm btn-primary" style="width:100%; justify-content:center; margin-top:8px;" onclick="viewSubmission('${s.id}')">
+                      <i class="fa-solid fa-upload"></i> ${s.status === "Payment Requested" ? "Upload Proof of Payment" : "Upload Requirements"}
+                    </button>
+                  `
+                      : ""
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+      })
+      .join("");
+  } catch (err) {
+    console.error("renderUserSubmissionsTable Error:", err);
+    return `<div class="error-msg show">Error loading submissions: ${err.message}</div>`;
+  }
+}
+
+function renderProfile() {
+  const user = getCurrentUser();
+  const role = getRoleMeta().label;
+  
+  return `
+    ${renderBackNav()}
+    <div class="page-header">
+      <h1>Researcher Profile</h1>
+      <p>Manage your academic identity and account security.</p>
+    </div>
+
+    <div class="profile-layout" style="display:grid; grid-template-columns: 1fr 2fr; gap:32px; align-items:start;">
+      <div class="profile-side-col">
+        <div class="profile-card" style="text-align:center; padding:40px 24px;">
+          <div class="profile-avatar" style="width:120px; height:120px; border-radius:50%; background:var(--navy-dark); color:var(--gold); display:inline-flex; align-items:center; justify-content:center; font-size:3.5rem; margin-bottom:24px; border:4px solid white; box-shadow:0 10px 25px rgba(0,0,0,0.1);">
+            <i class="fa-solid fa-user-graduate"></i>
+          </div>
+          <h2 style="font-size:1.5rem; font-weight:800; color:var(--navy); margin-bottom:8px;">${user.name}</h2>
+          <p style="color:var(--gold-dark); font-weight:700; text-transform:uppercase; letter-spacing:1px; font-size:0.85rem; margin-bottom:20px;">${role}</p>
+          <div style="background:var(--gray-50); border-radius:12px; padding:12px; display:flex; justify-content:center; gap:20px;">
+            <div style="text-align:center;">
+              <div style="font-size:1.1rem; font-weight:800; color:var(--navy);">${getVisibleSubmissions().length}</div>
+              <div style="font-size:0.7rem; color:var(--gray-400); text-transform:uppercase;">Filings</div>
+            </div>
+            <div style="border-left:1px solid var(--gray-200);"></div>
+            <div style="text-align:center;">
+              <div style="font-size:1.1rem; font-weight:800; color:var(--navy);">${getVisibleSubmissions().filter(s=>s.status==='Approved').length}</div>
+              <div style="font-size:0.7rem; color:var(--gray-400); text-transform:uppercase;">Certified</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-panel" style="margin-top:24px; padding:24px;">
+          <h3 style="font-size:1rem; margin-bottom:16px;"><i class="fa-solid fa-shield-halved" style="color:var(--gold); margin-right:8px;"></i> Security Status</h3>
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:0.85rem; color:var(--gray-500);">Two-Factor Auth</span>
+              <span class="badge badge-approved" style="font-size:0.65rem;">ACTIVE</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:0.85rem; color:var(--gray-500);">Last Password Reset</span>
+              <span style="font-size:0.85rem; font-weight:600; color:var(--navy);">3 months ago</span>
+            </div>
+            <button class="btn btn-outline-navy btn-sm" style="width:100%; margin-top:8px;">Update Security Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="profile-main-col">
+        <div class="detail-panel" style="padding:32px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:32px;">
+            <h3 style="margin:0;"><i class="fa-solid fa-id-card" style="color:var(--gold); margin-right:10px;"></i> Institutional Identity</h3>
+            <button class="btn btn-primary" onclick="showToast('Profile identity updated!')"><i class="fa-solid fa-save"></i> Save Changes</button>
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group"><label>Full Name</label><input type="text" value="${user.name}" style="background:var(--gray-50);" /></div>
+            <div class="form-group"><label>Email Address</label><input type="email" value="${user.email}" disabled style="background:var(--gray-100); cursor:not-allowed;" /></div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group"><label>College / Department</label>
+              <select>
+                <option ${user.dept === 'College of Engineering' ? 'selected' : ''}>College of Engineering</option>
+                <option ${user.dept === 'College of Sciences' ? 'selected' : ''}>College of Sciences</option>
+                <option ${user.dept === 'College of Agriculture' ? 'selected' : ''}>College of Agriculture</option>
+                <option ${user.dept === 'College of Arts' ? 'selected' : ''}>College of Arts</option>
+                <option ${user.dept === 'Research Office' ? 'selected' : ''}>Research Office</option>
+                <option ${user.dept === 'External Partner' ? 'selected' : ''}>External Partner</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Employee / Student ID</label><input type="text" value="PSU-2026-8842" /></div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group"><label>ORCID ID <span style="font-weight:400; color:var(--gray-400); font-size:0.75rem;">(Recommended)</span></label><input type="text" value="0000-0002-1825-0097" placeholder="xxxx-xxxx-xxxx-xxxx" /></div>
+            <div class="form-group"><label>Contact Number</label><input type="tel" value="0918 123 4567" /></div>
+          </div>
+
+          <div class="form-group">
+            <label>Primary Research Areas</label>
+            <textarea placeholder="e.g., Renewable Energy, Marine Biodiversity, Sustainable Materials..." style="min-height:100px;">Environmental Science, Sustainable Water Filtration Systems, Palawan Endemic Flora.</textarea>
+          </div>
+        </div>
+
+        <div class="detail-panel" style="margin-top:32px; padding:32px;">
+          <h3 style="margin-bottom:24px;"><i class="fa-solid fa-handshake" style="color:var(--gold); margin-right:10px;"></i> My Commercial Interests</h3>
+          <div class="interests-list">
+            ${renderInterestsList()}
+          </div>
+          <button class="btn btn-text" style="margin-top:24px; padding:0; color:var(--gold-dark); font-weight:700;" onclick="navigateTo('marketplace-dash')">Browse More Innovations <i class="fa-solid fa-arrow-right" style="margin-left:4px; font-size:0.8rem;"></i></button>
+        </div>
+
+        <div class="detail-panel" style="margin-top:32px; padding:32px;">
+          <h3 style="margin-bottom:24px;"><i class="fa-solid fa-clock-rotate-left" style="color:var(--gold); margin-right:10px;"></i> Recent Account Activity</h3>
+          <div class="activity-log" style="display:flex; flex-direction:column; gap:20px;">
+            <div style="display:flex; gap:16px; align-items:start;">
+              <div style="width:10px; height:10px; border-radius:50%; background:var(--green); margin-top:6px; flex-shrink:0;"></div>
+              <div>
+                <div style="font-size:0.9rem; font-weight:700; color:var(--navy);">Successful Login (MFA Verified)</div>
+                <div style="font-size:0.8rem; color:var(--gray-500); margin-top:2px;">Today at 09:12 AM &bull; IP: 192.168.1.45</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:16px; align-items:start;">
+              <div style="width:10px; height:10px; border-radius:50%; background:var(--blue); margin-top:6px; flex-shrink:0;"></div>
+              <div>
+                <div style="font-size:0.9rem; font-weight:700; color:var(--navy);">New Submission Initiated</div>
+                <div style="font-size:0.8rem; color:var(--gray-500); margin-top:2px;">Yesterday &bull; Reference: PSU-COP-2026-014</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:16px; align-items:start;">
+              <div style="width:10px; height:10px; border-radius:50%; background:var(--gold); margin-top:6px; flex-shrink:0;"></div>
+              <div>
+                <div style="font-size:0.9rem; font-weight:700; color:var(--navy);">Profile Metadata Updated</div>
+                <div style="font-size:0.8rem; color:var(--gray-500); margin-top:2px;">April 15, 2026 &bull; Research areas updated</div>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-text" style="margin-top:24px; padding:0; color:var(--gold-dark); font-weight:700;">View Full Security Log <i class="fa-solid fa-arrow-right" style="margin-left:4px; font-size:0.8rem;"></i></button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderAdminRecords() {
+  const approved = submissions.filter((s) => s.status === "Approved");
+  return `<div class="page-header"><h1>IP Records</h1><p>All certified intellectual properties — metadata is locked for integrity.</p></div>
+    <div style="padding:12px 18px; background:rgba(99,102,241,0.06); border:1px solid rgba(99,102,241,0.2); border-radius:10px; margin-bottom:24px; display:flex; align-items:center; gap:12px;">
+      <i class="fa-solid fa-shield-halved" style="color:#6366f1; font-size:1.1rem;"></i>
+      <p style="font-size:.85rem; color:var(--gray-600); margin:0;"><strong style="color:#4f46e5">Certified Records Archive</strong> — All records below have been certified and their metadata is <strong>frozen for protection</strong>. Administrators may not alter core technical fields of these submissions.</p>
+    </div>
+    <div class="table-container"><div class="table-responsive"><table class="data-table"><thead><tr><th>Reference</th><th>Type</th><th>Title</th><th>Owner</th><th>Department</th><th>Status</th><th>Integrity</th></tr></thead><tbody>
+      ${approved
+        .map(
+          (s) => `<tr>
+        <td>${s.id}</td>
+        <td>${typeBadge(s.type)}</td>
+        <td>${s.title}</td>
+        <td>${s.applicant}</td>
+        <td>${s.department}</td>
+        <td>${statusBadge(s.status)}</td>
+        <td><span class="badge badge-frozen"><i class="fa-solid fa-lock"></i> Frozen</span></td>
+      </tr>`,
+        )
+        .join("")}
+    </tbody></table></div></div>`;
+}
+
+function renderInterestsList() {
+  if (userInterests.length === 0) {
+    return `
+      <div style="text-align:center; padding:24px; background:var(--gray-50); border-radius:12px; border:1.5px dashed var(--gray-200);">
+        <p style="font-size:0.85rem; color:var(--gray-400); margin:0;">You haven't expressed interest in any innovations yet.</p>
+      </div>`;
+  }
+
+  return userInterests.map(id => {
+    const item = marketplaceItems.find(i => i.id === id);
+    if (!item) return '';
+    return `
+      <div style="display:flex; align-items:center; gap:16px; padding:16px; background:white; border-radius:12px; border:1px solid var(--gray-100); margin-bottom:12px; box-shadow:0 2px 4px rgba(0,0,0,0.02); cursor:pointer;" onclick="showInnovationDetail(${item.id})">
+        <div style="width:48px; height:48px; border-radius:10px; background:var(--gray-50); display:flex; align-items:center; justify-content:center; color:var(--navy); font-size:1.2rem; flex-shrink:0;">
+          <i class="fa-solid ${item.type === 'Patent' ? 'fa-lightbulb' : item.type === 'Trademark' ? 'fa-trademark' : 'fa-copyright'}"></i>
+        </div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:0.9rem; font-weight:700; color:var(--navy); margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title}</div>
+          <div style="font-size:0.75rem; color:var(--gray-500);">${item.type} &bull; ${item.inventor}</div>
+        </div>
+        <div class="interest-badge" style="font-size:0.65rem;">INTEREST SENT</div>
+      </div>
+    `;
+  }).join('');
+}
+
+
+function legacyRenderAdminUsers() {
+  const roleBadge = (r, u) => {
+    const m = {
+      superadmin: "badge-rejected",
+      admin: "badge-review",
+      specialist: "badge-pending",
+      applicant: "badge-approved",
+      "Super Admin": "badge-rejected",
+      Admin: "badge-review",
+      Reviewer: "badge-pending",
+      Applicant: "badge-approved",
+    };
+    let label = r;
+    if (r === "superadmin") label = "Super Admin";
+    if (r === "admin") label = "Admin";
+    if (r === "specialist") label = "Specialist";
+    if (r === "applicant") label = "Applicant";
+
+    let ipLabel = "";
+    if (r === "specialist" || r === "Reviewer") {
+      const types =
+        u && u.ipTypes && u.ipTypes.length > 0
+          ? u.ipTypes.join(", ")
+          : "All IP Types";
+      ipLabel = `<div style="font-size:0.75rem; color:var(--gray-500); margin-top:4px;"><i class="fa-solid fa-tags"></i> ${types}</div>`;
+    }
+
+    return `<span class="badge ${m[r] || "badge-pending"}">${label}</span>${ipLabel}`;
+  };
+  return `<div class="page-header"><h1>User Management</h1><p>Manage all registered system users and their roles.</p></div>
+    ${currentRole === "superadmin" ? '<button class="btn btn-primary" style="margin-bottom:20px" onclick="navigateTo(\'create-account\')"><i class="fa-solid fa-user-plus"></i> Create New Account</button>' : ""}
+    <div class="table-container"><div class="table-responsive"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Date Created</th>${currentRole === "superadmin" ? "<th>Actions</th>" : ""}</tr></thead><tbody>
+      ${systemUsers.map((u) => `<tr><td><strong>${u.name}</strong></td><td>${u.email}</td><td>${roleBadge(u.role, u)}</td><td><span class="badge ${u.status === "Active" ? "badge-approved" : "badge-rejected"}">${u.status}</span></td><td>${u.dateCreated}</td>${currentRole === "superadmin" ? `<td><div class="action-btns"><button class="btn btn-sm btn-outline-navy" title="Assign Role & IP Types" onclick="editUserRole(${u.id})"><i class="fa-solid fa-user-gear"></i> Manage</button><button class="btn btn-sm ${u.status === "Active" ? "btn-danger" : "btn-success"}" title="Toggle Account Status" onclick="toggleUserStatus(${u.id})"><i class="fa-solid fa-${u.status === "Active" ? "ban" : "check"}"></i></button></div></td>` : ""}</tr>`).join("")}
+    </tbody></table></div></div>`;
+}
+
+window.legacyToggleSpecialistSettings = function (val) {
+  const el = document.getElementById("specialistSettings");
+  if (el) el.style.display = val === "specialist" ? "block" : "none";
+};
+
+function legacyEditUserRole(userId) {
+  const u = systemUsers.find((x) => x.id === userId);
+  if (!u) return;
+
+  const currentTypes = u.ipTypes || [];
+  const typesOptions = [
+    "Patent",
+    "Trademark",
+    "Copyright",
+    "Utility Model",
+    "Industrial Design",
+  ];
+  let checkboxesHTML = typesOptions
+    .map(
+      (t) =>
+        `<label style="display:flex;align-items:center;margin-bottom:8px;font-size:0.9rem;cursor:pointer"><input type="checkbox" value="${t}" class="ip-type-cb" style="margin-right:8px" ${currentTypes.includes(t) ? "checked" : ""}> ${t}</label>`,
+    )
+    .join("");
+
+  document.getElementById("modalTitle").textContent =
+    "Edit User Role & Specializations";
+  document.getElementById("modalBody").innerHTML = `
+    <div class="form-group"><label>Current Role</label><input type="text" value="${u.role}" disabled style="background:var(--gray-50)" /></div>
+    <div class="form-group"><label>Assign Role</label>
+      <select id="newRoleSelect" onchange="toggleSpecialistSettings(this.value)">
+        <option value="superadmin" ${u.role === "superadmin" ? "selected" : ""}>Super Admin</option>
+        <option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin</option>
+        <option value="specialist" ${u.role === "specialist" || u.role === "Reviewer" ? "selected" : ""}>Reviewer</option>
+        <option value="applicant" ${u.role === "applicant" ? "selected" : ""}>Applicant</option>
+      </select>
+    </div>
+    
+    <div id="specialistSettings" style="display: ${u.role === "specialist" || u.role === "Reviewer" ? "block" : "none"}; padding: 15px; background: var(--blue-bg); border-radius: var(--radius-sm); margin-bottom: 20px; border: 1px solid rgba(59, 130, 246, 0.2);">
+      <label style="font-weight:600; display:block; margin-bottom:12px; color:var(--blue);"><i class="fa-solid fa-list-check"></i> Assign IP Application Types</label>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
+        ${checkboxesHTML}
+      </div>
+    </div>
+    
+    <button class="btn btn-primary btn-block" onclick="applyRoleChange(${u.id})"><i class="fa-solid fa-save"></i> Save Changes</button>`;
+  document.getElementById("modalOverlay").classList.add("active");
+}
+
+function legacyApplyRoleChange(userId) {
+  const u = systemUsers.find((x) => x.id === userId);
+  if (u) {
+    const newRole = document.getElementById("newRoleSelect").value;
+    u.role = newRole;
+
+    if (newRole === "specialist") {
+      const checkedBoxes = Array.from(
+        document.querySelectorAll(".ip-type-cb:checked"),
+      ).map((cb) => cb.value);
+      u.ipTypes = checkedBoxes;
+    }
+
+    closeModal();
+    showToast(u.name + " settings updated!");
+    navigateTo("admin-users");
+  }
+}
+function legacyToggleUserStatus(userId) {
+  const u = systemUsers.find((x) => x.id === userId);
+  if (u) {
+    u.status = u.status === "Active" ? "Inactive" : "Active";
+    showToast(u.name + " status changed to " + u.status);
+    navigateTo("admin-users");
+  }
+}
+
+function legacyRenderAdminSettings() {
+  return `<div class="page-header"><h1>System Settings</h1><p>Configure global application settings.</p></div>
+    <div class="detail-panel" style="max-width:600px">
+      <h3><i class="fa-solid fa-gear"></i> General Settings</h3>
+      <div class="form-group"><label>System Name</label><input type="text" value="The Creator's Bulwark" /></div>
+      <div class="form-group"><label>Institution</label><input type="text" value="Palawan State University" /></div>
+      <div class="form-group"><label>Admin Email</label><input type="email" value="ipo@psu.palawan.edu.ph" /></div>
+      <div class="form-group"><label>Auto-approval</label>
+        <select><option>Disabled</option><option>Enabled</option></select></div>
+      <div class="form-group"><label>Maximum File Upload Size</label>
+        <select><option>5 MB</option><option selected>10 MB</option><option>25 MB</option></select></div>
+      <div class="form-group"><label>Notification Email</label>
+        <select><option selected>Enabled</option><option>Disabled</option></select></div>
+      <button class="btn btn-primary" onclick="showToast('Settings saved')"><i class="fa-solid fa-save"></i> Save Settings</button>
+    </div>`;
+}
+
+// ===== ROLE PERMISSIONS MATRIX =====
+function legacyRenderRolePermissions() {
+  const perms = [
+    {
+      cat: "CASE MANAGEMENT",
+      items: [
+        {
+          action: "View all cases",
+          sa: "✓",
+          pa: "✓",
+          rv: "Assigned",
+          cl: "Own only",
+        },
+        {
+          action: "Create / edit cases",
+          sa: "✓",
+          pa: "✓",
+          rv: "Assigned",
+          cl: "✗",
+        },
+        { action: "Advance stage", sa: "✓", pa: "✓", rv: "✓", cl: "✗" },
+        {
+          action: "Delete / archive cases",
+          sa: "✓",
+          pa: "Archive only",
+          rv: "✗",
+          cl: "✗",
+        },
+      ],
+    },
+    {
+      cat: "DOCUMENT VAULT",
+      items: [
+        {
+          action: "Upload documents",
+          sa: "✓",
+          pa: "✓",
+          rv: "✓",
+          cl: "Own cases",
+        },
+        {
+          action: "Download CONFIDENTIAL",
+          sa: "✓",
+          pa: "✓",
+          rv: "Assigned",
+          cl: "✗",
+        },
+        {
+          action: "Download TOP SECRET",
+          sa: "✓",
+          pa: "With approval",
+          rv: "✗",
+          cl: "✗",
+        },
+      ],
+    },
+    {
+      cat: "PATENT SEARCH",
+      items: [
+        {
+          action: "Execute patent search",
+          sa: "✓",
+          pa: "✓",
+          rv: "✓",
+          cl: "Limited query",
+        },
+        {
+          action: "View full search results",
+          sa: "✓",
+          pa: "✓",
+          rv: "✓",
+          cl: "Public only",
+        },
+      ],
+    },
+    {
+      cat: "SYSTEM ADMIN",
+      items: [
+        {
+          action: "Manage user roles",
+          sa: "✓",
+          pa: "Non-admin only",
+          rv: "✗",
+          cl: "✗",
+        },
+        {
+          action: "View audit trail",
+          sa: "✓",
+          pa: "Operational only",
+          rv: "✗",
+          cl: "✗",
+        },
+        { action: "System configuration", sa: "✓", pa: "✗", rv: "✗", cl: "✗" },
+        {
+          action: "Encryption key management",
+          sa: "✓",
+          pa: "✗",
+          rv: "✗",
+          cl: "✗",
+        },
+      ],
+    },
+  ];
+  const badge = (v) => {
+    if (v === "✓")
+      return '<span style="color:var(--green);font-size:1.1rem">✓</span>';
+    if (v === "✗") return '<span style="color:var(--gray-400)">✗</span>';
+    return `<span class="badge badge-pending" style="font-size:.7rem">${v}</span>`;
+  };
+  let rows = "";
+  perms.forEach((cat) => {
+    rows += `<tr><td colspan="5" style="background:var(--navy-dark);color:var(--gold);font-size:.75rem;font-weight:700;letter-spacing:1px;padding:10px 24px">${cat.cat}</td></tr>`;
+    cat.items.forEach((p) => {
+      rows += `<tr><td style="font-weight:500">${p.action}</td><td style="text-align:center">${badge(p.sa)}</td><td style="text-align:center">${badge(p.pa)}</td><td style="text-align:center">${badge(p.rv)}</td><td style="text-align:center">${badge(p.cl)}</td></tr>`;
+    });
+  });
+  return `<div class="page-header"><h1><i class="fa-solid fa-shield-halved"></i> Role Permissions Matrix</h1><p>Access control matrix for all system roles.</p></div>
+    <div class="table-container"><div class="table-responsive"><table class="data-table"><thead><tr>
+      <th>MODULE / ACTION</th>
+      <th style="text-align:center;color:var(--green)">SUPER ADMIN</th>
+      <th style="text-align:center;color:var(--blue)">PITBI ADMIN</th>
+      <th style="text-align:center;color:var(--gold)">EVALUATOR</th>
+      <th style="text-align:center;color:var(--gold-dark)">APPLICANT</th>
+    </tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+// ===== CREATE ACCOUNT (SUPER ADMIN ONLY) =====
+function legacyToggleDeptField(role) {
+  const deptGroup = document.getElementById("dept-group");
+  const roleGroup = document.getElementById("role-group");
+  if (!deptGroup || !roleGroup) return;
+
+  if (role === "Super Admin") {
+    deptGroup.style.display = "none";
+    roleGroup.classList.add("full");
+  } else {
+    deptGroup.style.display = "block";
+    roleGroup.classList.remove("full");
+  }
+}
+
+function legacyRenderCreateAccount() {
+  return `<div class="page-header"><h1><i class="fa-solid fa-user-plus"></i> Create New Account</h1><p>Register a new user in the system with a specific role.</p></div>
+    <div class="detail-panel" style="max-width:640px">
+      <h3><i class="fa-solid fa-id-card"></i> New User Details</h3>
+      <div class="form-row">
+        <div class="form-group"><label>Full Name *</label><input type="text" id="newUserName" placeholder="Enter full name" /></div>
+        <div class="form-group"><label>Email *</label><input type="email" id="newUserEmail" placeholder="user@psu.edu.ph" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" id="dept-group"><label>Department *</label>
+          <select id="newUserDept"><option value="">Select Department</option><option>IT Office</option><option>IP Office</option><option>Research Office</option><option>College of Engineering</option><option>College of Sciences</option><option>College of Agriculture</option><option>College of Arts</option></select></div>
+        <div class="form-group" id="role-group"><label>Assign Role *</label>
+          <select id="newUserRole" onchange="toggleDeptField(this.value)"><option value="">Select Role</option><option>Super Admin</option><option>PITBI Admin</option><option>Evaluator</option><option>Applicant</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Temporary Password *</label><input type="password" id="newUserPass" placeholder="Min 8 characters" /></div>
+        <div class="form-group"><label>Confirm Password *</label><input type="password" id="newUserPassConfirm" placeholder="Re-enter password" /></div>
+      </div>
+      <div style="background:var(--blue-bg);padding:14px 18px;border-radius:var(--radius-sm);margin-bottom:20px;font-size:.85rem;color:#1e40af">
+        <i class="fa-solid fa-circle-info"></i> The user will receive an email notification with login instructions. They will be prompted to change their password on first login.
+      </div>
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-primary" onclick="createNewAccount()"><i class="fa-solid fa-user-plus"></i> Create Account</button>
+        <button class="btn btn-secondary" onclick="navigateTo('admin-users')"><i class="fa-solid fa-arrow-left"></i> Back to Users</button>
+      </div>
+    </div>`;
+}
+
+function legacyCreateNewAccount() {
+  const name = document.getElementById("newUserName").value;
+  const email = document.getElementById("newUserEmail").value;
+  const dept = document.getElementById("newUserDept").value;
+  const role = document.getElementById("newUserRole").value;
+  const pass = document.getElementById("newUserPass").value;
+  const passC = document.getElementById("newUserPassConfirm").value;
+
+  if (!name || !email || !role || !pass) {
+    showToast("Please fill in all required fields");
+    return;
+  }
+  if (role !== "Super Admin" && !dept) {
+    showToast("Please select a department");
+    return;
+  }
+
+  if (pass.length < 8) {
+    showToast("Password must be at least 8 characters");
+    return;
+  }
+  if (pass !== passC) {
+    showToast("Passwords do not match");
+    return;
+  }
+
+  const finalDept = role === "Super Admin" ? "System" : dept;
+  const newUser = {
+    id: systemUsers.length + 1,
+    name,
+    email,
+    role,
+    dept: finalDept,
+    status: "Active",
+    dateCreated: new Date().toISOString().split("T")[0],
+  };
+  systemUsers.push(newUser);
+  showToast("Account created successfully for " + name + "!");
+  navigateTo("admin-users");
+}
+
+function formatRoleLabel(role) {
+  const normalizedRole = normalizeRole(role);
+  return getRoleMeta(normalizedRole).label;
+}
+
+function renderAdminUsers() {
+  const roleBadgeClass = {
+    superadmin: "badge-rejected",
+    admin: "badge-review",
+    reviewer: "badge-pending",
+    applicant: "badge-approved",
+  };
+  return `<div class="page-header"><h1>User Management</h1><p>Manage registered system users according to the RBAC matrix.</p></div>
+    ${canManageUsers() ? `<button class="btn btn-primary" style="margin-bottom:20px" onclick="navigateTo('create-account')"><i class="fa-solid fa-user-plus"></i> Create Account</button>` : ""}
+    <div class="table-container"><div class="table-responsive"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Date Created</th>${canManageUsers() ? "<th>Actions</th>" : ""}</tr></thead><tbody>
+      ${systemUsers
+        .map(
+          (user) => `
+        <tr>
+          <td><strong>${user.name}</strong></td>
+          <td>${user.email}</td>
+          <td><span class="badge ${roleBadgeClass[normalizeRole(user.role)] || "badge-pending"}">${formatRoleLabel(user.role)}</span></td>
+          <td><span class="badge ${user.status === "Active" ? "badge-approved" : "badge-rejected"}">${user.status}</span></td>
+          <td>${user.dateCreated}</td>
+          ${canManageUsers() ? `<td>${canManageTargetUser(user) ? `<div class="action-btns"><button class="btn btn-sm btn-outline-navy" onclick="editUserRole(${user.id})"><i class="fa-solid fa-user-gear"></i> Manage</button><button class="btn btn-sm ${user.status === "Active" ? "btn-danger" : "btn-success"}" onclick="toggleUserStatus(${user.id})"><i class="fa-solid fa-${user.status === "Active" ? "ban" : "check"}"></i></button></div>` : '<span style="font-size:.8rem;color:var(--gray-400)">Protected</span>'}</td>` : ""}
+        </tr>
+      `,
+        )
+        .join("")}
+    </tbody></table></div></div>`;
+}
+
+function editUserRole(userId) {
+  const user = systemUsers.find((entry) => entry.id === userId);
+  if (!user || !canManageTargetUser(user)) {
+    showToast(`${getRoleMeta().label} cannot manage this account.`);
+    return;
+  }
+
+  const options = getManageableRoleOptions()
+    .map(
+      (role) =>
+        `<option value="${role}" ${normalizeRole(user.role) === role ? "selected" : ""}>${formatRoleLabel(role)}</option>`,
+    )
+    .join("");
+  document.getElementById("modalTitle").textContent = "Edit User Role";
+  document.getElementById("modalBody").innerHTML = `
+    <div class="form-group"><label>Account</label><input type="text" value="${user.name}" disabled style="background:var(--gray-50)" /></div>
+    <div class="form-group"><label>Assign Role</label>
+      <select id="newRoleSelect">${options}</select>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="applyRoleChange(${user.id})"><i class="fa-solid fa-save"></i> Save Changes</button>`;
+  document.getElementById("modalOverlay").classList.add("active");
+}
+
+function applyRoleChange(userId) {
+  const user = systemUsers.find((entry) => entry.id === userId);
+  if (!user || !canManageTargetUser(user)) {
+    showToast(`${getRoleMeta().label} cannot update this account.`);
+    return;
+  }
+
+  const newRole = normalizeRole(document.getElementById("newRoleSelect").value);
+  if (!getManageableRoleOptions().includes(newRole)) {
+    showToast("The selected role is not allowed for this account.");
+    return;
+  }
+
+  const previousRole = formatRoleLabel(user.role);
+  user.role = newRole;
+  if (newRole === "reviewer") {
+    user.dept = "Specialist Pool";
+  }
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: "Updated Account Role",
+    record: user.email,
+    details: `Changed role from ${previousRole} to ${formatRoleLabel(newRole)}.`,
+    module: "Accounts",
+  });
+  closeModal();
+  showToast(`${user.name} updated to ${formatRoleLabel(newRole)}.`);
+  navigateTo("admin-users");
+}
+
+function toggleUserStatus(userId) {
+  const user = systemUsers.find((entry) => entry.id === userId);
+  if (!user || !canManageTargetUser(user)) {
+    showToast(`${getRoleMeta().label} cannot change this account status.`);
+    return;
+  }
+  user.status = user.status === "Active" ? "Inactive" : "Active";
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: "Updated Account Status",
+    record: user.email,
+    details: `Marked ${user.name} as ${user.status}.`,
+    module: "Accounts",
+  });
+  showToast(`${user.name} status changed to ${user.status}.`);
+  navigateTo("admin-users");
+}
+
+function toggleDeptField(role) {
+  return normalizeRole(role);
+}
+
+function renderCreateAccount() {
+  const roleOptions = getManageableRoleOptions()
+    .map((role) => `<option value="${role}">${formatRoleLabel(role)}</option>`)
+    .join("");
+  return `<div class="page-header"><h1><i class="fa-solid fa-user-plus"></i> Create New Account</h1><p>Create only the accounts allowed by the current RBAC role.</p></div>
+    <div class="detail-panel" style="max-width:640px">
+      <h3><i class="fa-solid fa-id-card"></i> New User Details</h3>
+      <div class="form-row">
+        <div class="form-group"><label>Full Name *</label><input type="text" id="newUserName" placeholder="Enter full name" /></div>
+        <div class="form-group"><label>Email *</label><input type="email" id="newUserEmail" placeholder="user@psu.edu.ph" /></div>
+      </div>
+      <div class="form-group"><label>Assigned Role *</label>
+        <select id="newUserRole"><option value="">Select Role</option>${roleOptions}</select></div>
+      <div class="form-row">
+        <div class="form-group"><label>Password *</label><input type="password" id="newUserPass" placeholder="Min 8 characters" /></div>
+        <div class="form-group"><label>Confirm Password *</label><input type="password" id="newUserPassConfirm" placeholder="Re-enter password" /></div>
+      </div>
+      <div style="background:var(--blue-bg);padding:14px 18px;border-radius:var(--radius-sm);margin-bottom:20px;font-size:.85rem;color:#1e40af">
+        <i class="fa-solid fa-circle-info"></i> Accounts created here are limited by the current user's RBAC permissions.
+      </div>
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-primary" onclick="createNewAccount()"><i class="fa-solid fa-user-plus"></i> Create Account</button>
+        <button class="btn btn-secondary" onclick="navigateTo('admin-users')"><i class="fa-solid fa-arrow-left"></i> Back to Users</button>
+      </div>
+    </div>`;
+}
+
+function createNewAccount() {
+  const name = document.getElementById("newUserName").value.trim();
+  const email = document.getElementById("newUserEmail").value.trim();
+  const role = normalizeRole(document.getElementById("newUserRole").value);
+  const pass = document.getElementById("newUserPass").value;
+  const passC = document.getElementById("newUserPassConfirm").value;
+
+  if (!name || !email || !role || !pass) {
+    showToast("Please fill in all required fields");
+    return;
+  }
+  if (!getManageableRoleOptions().includes(role)) {
+    showToast("This role cannot be created from the current account.");
+    return;
+  }
+  if (pass.length < 8) {
+    showToast("Password must be at least 8 characters");
+    return;
+  }
+  if (pass !== passC) {
+    showToast("Passwords do not match");
+    return;
+  }
+
+  const newUser = {
+    id: Math.max(...systemUsers.map((user) => user.id)) + 1,
+    name,
+    email,
+    role,
+    dept:
+      role === "superadmin"
+        ? "System Administration"
+        : role === "reviewer"
+          ? "Specialist Pool"
+          : "Unassigned",
+    status: "Active",
+    dateCreated: new Date().toISOString().split("T")[0],
+  };
+  systemUsers.push(newUser);
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: "Created Account",
+    record: email,
+    details: `Created a ${formatRoleLabel(role)} account for ${name}.`,
+    module: "Accounts",
+  });
+  showToast(`Account created successfully for ${name}.`);
+  navigateTo("admin-users");
+}
+
+window.toggleContactQuickLinks = function() {
+  const panel = document.getElementById("contactQuickLinksPanel");
+  const bubble = document.getElementById("contactQuickLinksBubble");
+  if (!panel || !bubble) return;
+  const isOpen = panel.classList.toggle("open");
+  bubble.classList.toggle("active", isOpen);
+};
+
+function renderContactUs() {
+  const campusCoordinates = `9°46′40″N 118°44′00″E`;
+  const mapLink =
+    "https://www.google.com/maps/search/?api=1&query=9%C2%B046%E2%80%B240%E2%80%B3N%20118%C2%B044%E2%80%B200%E2%80%B3E";
+  const facebookLink = "https://www.facebook.com/PalawanStateUniversity/";
+  return `
+    <div class="page-header" style="text-align:center;">
+      <h1 style="color:var(--navy); font-weight:800;">Contact Us</h1>
+      <p style="color:var(--gray-500); max-width:600px; margin:0 auto;">Have questions about IP protection or need assistance with your application? Our team is ready to guide you.</p>
+    </div>
+    
+    <div class="contact-shell" style="position:relative;">
+    <div class="contact-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap:40px; margin-top:50px;">
+      <div class="contact-info-card" style="background:white; padding:40px; border-radius:24px; border:1px solid var(--gray-200); box-shadow:0 15px 40px -15px rgba(0,0,0,0.08);">
+        <h3 style="color:var(--navy); margin-bottom:32px; font-weight:800; font-size:1.5rem;">Information Hub</h3>
+        <div style="display:flex; flex-direction:column; gap:24px;">
+          <div style="display:flex; align-items:center; gap:20px;">
+            <div style="width:56px; height:56px; border-radius:14px; background:rgba(99,102,241,0.1); color:var(--blue); display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0;">
+              <i class="fa-solid fa-location-dot"></i>
+            </div>
+            <div>
+              <h5 style="margin:0 0 4px 0; color:var(--navy); font-weight:700; font-size:1rem;">Campus Address</h5>
+              <p style="margin:0; color:var(--gray-500); font-size:0.9rem; line-height:1.5;">Palawan State University - IPO<br>Santa Monica, Puerto Princesa City<br><strong style="color:var(--navy);">${campusCoordinates}</strong></p>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:20px;">
+            <div style="width:56px; height:56px; border-radius:14px; background:rgba(245,158,11,0.1); color:var(--gold-dark); display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0;">
+              <i class="fa-solid fa-envelope"></i>
+            </div>
+            <div>
+              <h5 style="margin:0 0 4px 0; color:var(--navy); font-weight:700; font-size:1rem;">Email Channel</h5>
+              <p style="margin:0; color:var(--gray-500); font-size:0.9rem;">ipo@psu.palawan.edu.ph</p>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:20px;">
+            <div style="width:56px; height:56px; border-radius:14px; background:rgba(34,197,94,0.1); color:var(--green); display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0;">
+              <i class="fa-solid fa-phone"></i>
+            </div>
+            <div>
+              <h5 style="margin:0 0 4px 0; color:var(--navy); font-weight:700; font-size:1rem;">Institutional Support</h5>
+              <p style="margin:0; color:var(--gray-500); font-size:0.9rem;">+63 (048) 433 2162</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="contact-form-card" style="background:white; padding:40px; border-radius:24px; border:1px solid var(--gray-200); box-shadow:0 15px 40px -15px rgba(0,0,0,0.08);">
+        <h3 style="color:var(--navy); margin-bottom:32px; font-weight:800; font-size:1.5rem;">Direct Message</h3>
+        <form onsubmit="event.preventDefault(); showToast('Your inquiry has been logged. We will contact you via email shortly.')">
+          <div class="form-group">
+            <label style="font-weight:700; font-size:0.85rem; color:var(--navy-dark);">Sender Profile</label>
+            <input type="text" placeholder="Your full name" required style="border-radius:12px; border:1px solid var(--gray-200); padding:12px 16px;">
+          </div>
+          <div class="form-group">
+            <label style="font-weight:700; font-size:0.85rem; color:var(--navy-dark);">Connectivity Lead</label>
+            <input type="email" placeholder="your@email.com" required style="border-radius:12px; border:1px solid var(--gray-200); padding:12px 16px;">
+          </div>
+          <div class="form-group">
+            <label style="font-weight:700; font-size:0.85rem; color:var(--navy-dark);">Inquiry Details</label>
+            <textarea placeholder="Describe your technical or legal concern..." style="border-radius:12px; border:1px solid var(--gray-200); padding:12px 16px; min-height:140px; resize:vertical;" required></textarea>
+          </div>
+          <button class="btn btn-primary" style="width:100%; justify-content:center; padding:16px; border-radius:12px; font-weight:700; font-size:1rem; margin-top:8px;">
+            <i class="fa-solid fa-paper-plane" style="margin-right:8px;"></i> Broadcast Inquiry
+          </button>
+        </form>
+      </div>
+    </div>
+      <div class="contact-chat-widget">
+        <div class="contact-chat-panel" id="contactQuickLinksPanel">
+          <div class="contact-chat-title"><i class="fa-solid fa-circle-info"></i> Quick Contact Links</div>
+          <p>Open the PSU campus location or visit the Facebook page.</p>
+          <a href="${mapLink}" target="_blank" rel="noopener noreferrer" class="contact-chat-link">
+            <i class="fa-solid fa-location-dot"></i>
+            <span>${campusCoordinates}</span>
+          </a>
+          <a href="${facebookLink}" target="_blank" rel="noopener noreferrer" class="contact-chat-link">
+            <i class="fa-brands fa-facebook"></i>
+            <span>Palawan State University Facebook</span>
+          </a>
+        </div>
+        <button class="contact-chat-bubble" id="contactQuickLinksBubble" type="button" onclick="toggleContactQuickLinks()" aria-label="Open location and Facebook links">
+          <i class="fa-solid fa-comments"></i>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderRolePermissions() {
+  const permissions = [
+    {
+      cat: "CASE MANAGEMENT",
+      items: [
+        {
+          action: "View all cases",
+          sa: "check",
+          pa: "check",
+          rv: "Assigned",
+          cl: "Own only",
+        },
+        {
+          action: "Create / edit cases",
+          sa: "check",
+          pa: "check",
+          rv: "Assigned",
+          cl: "deny",
+        },
+        {
+          action: "Advance stage",
+          sa: "check",
+          pa: "check",
+          rv: "check",
+          cl: "deny",
+        },
+        {
+          action: "Delete / archive cases",
+          sa: "check",
+          pa: "Archive only",
+          rv: "deny",
+          cl: "deny",
+        },
+      ],
+    },
+    {
+      cat: "DOCUMENT VAULT",
+      items: [
+        {
+          action: "Upload documents",
+          sa: "check",
+          pa: "check",
+          rv: "check",
+          cl: "Own cases",
+        },
+        {
+          action: "Download CONFIDENTIAL",
+          sa: "check",
+          pa: "check",
+          rv: "Assigned",
+          cl: "deny",
+        },
+        {
+          action: "Download TOP SECRET",
+          sa: "check",
+          pa: "With approval",
+          rv: "deny",
+          cl: "deny",
+        },
+      ],
+    },
+    {
+      cat: "PATENT SEARCH",
+      items: [
+        {
+          action: "Execute patent search",
+          sa: "check",
+          pa: "check",
+          rv: "check",
+          cl: "Limited query",
+        },
+        {
+          action: "View full search results",
+          sa: "check",
+          pa: "check",
+          rv: "check",
+          cl: "Public only",
+        },
+      ],
+    },
+    {
+      cat: "SYSTEM ADMIN",
+      items: [
+        {
+          action: "Manage user roles",
+          sa: "check",
+          pa: "Non-admin only",
+          rv: "deny",
+          cl: "deny",
+        },
+        {
+          action: "View audit trail",
+          sa: "check",
+          pa: "Operational only",
+          rv: "deny",
+          cl: "deny",
+        },
+        {
+          action: "System configuration",
+          sa: "check",
+          pa: "deny",
+          rv: "deny",
+          cl: "deny",
+        },
+        {
+          action: "Encryption key management",
+          sa: "check",
+          pa: "deny",
+          rv: "deny",
+          cl: "deny",
+        },
+      ],
+    },
+  ];
+  const badge = (value) => {
+    if (value === "check")
+      return '<span style="color:var(--green);font-size:1.1rem">✓</span>';
+    if (value === "deny")
+      return '<span style="color:var(--red);font-size:1.1rem">✕</span>';
+    return `<span class="badge badge-pending" style="font-size:.7rem">${value}</span>`;
+  };
+  let rows = "";
+  permissions.forEach((category) => {
+    rows += `<tr><td colspan="5" style="background:var(--gold);color:white;font-size:.75rem;font-weight:700;letter-spacing:1px;padding:10px 24px">${category.cat}</td></tr>`;
+    category.items.forEach((item) => {
+      rows += `<tr><td style="font-weight:500">${item.action}</td><td style="text-align:center">${badge(item.sa)}</td><td style="text-align:center">${badge(item.pa)}</td><td style="text-align:center">${badge(item.rv)}</td><td style="text-align:center">${badge(item.cl)}</td></tr>`;
+    });
+  });
+  return `<div class="page-header"><h1><i class="fa-solid fa-shield-halved"></i> Role Permissions Matrix</h1><p>RBAC rules implemented in this prototype based on the supplied access matrix.</p></div>
+    <div class="table-container"><div class="table-responsive"><table class="data-table"><thead><tr>
+      <th>MODULE / ACTION</th>
+      <th style="text-align:center;color:var(--green)">SUPER ADMIN</th>
+      <th style="text-align:center;color:var(--blue)">PITBI ADMIN</th>
+      <th style="text-align:center;color:var(--gold)">EVALUATOR</th>
+      <th style="text-align:center;color:var(--gold-dark)">APPLICANT</th>
+    </tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+function renderAdminSettings() {
+  const primaryKey = "KMS-PSU-2026-ACTIVE";
+  const backupKey = "KMS-PSU-2026-STANDBY";
+  return `<div class="page-header"><h1>System Settings</h1><p>Administrative configuration and security controls.</p></div>
+    <div class="detail-layout">
+      <div class="detail-panel">
+        <h3><i class="fa-solid fa-gear"></i> System Configuration</h3>
+        <div class="form-group"><label>System Name</label><input type="text" value="The Creator's Bulwark" /></div>
+        <div class="form-group"><label>Institution</label><input type="text" value="Palawan State University" /></div>
+        <div class="form-group"><label>Admin Email</label><input type="email" value="ipo@psu.palawan.edu.ph" /></div>
+        <div class="form-group"><label>Notification Email</label>
+          <select><option selected>Enabled</option><option>Disabled</option></select></div>
+        <button class="btn btn-primary" onclick="showToast('System configuration saved')"><i class="fa-solid fa-save"></i> Save Settings</button>
+      </div>
+      <div class="detail-panel">
+        <h3><i class="fa-solid fa-key"></i> Encryption Key Management</h3>
+        <div class="detail-row"><span class="label">Primary Key</span><span class="value">${maskSensitiveValue(primaryKey)}</span></div>
+        <div class="detail-row"><span class="label">Backup Key</span><span class="value">${maskSensitiveValue(backupKey)}</span></div>
+        <div class="detail-row"><span class="label">Rotation Policy</span><span class="value">Quarterly</span></div>
+        <div class="detail-actions">
+          <button class="btn btn-primary btn-sm" onclick="showToast('Key rotation scheduled')"><i class="fa-solid fa-arrows-rotate"></i> Rotate Keys</button>
+          <button class="btn btn-secondary btn-sm" onclick="showToast('Key escrow report generated')"><i class="fa-solid fa-file-shield"></i> Escrow Report</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  document.getElementById("toastMessage").textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 3000);
+}
+
+// ===== STATS ANIMATION =====
+function animateStats() {
+  document.querySelectorAll(".stat-number[data-count]").forEach((el) => {
+    const target = parseInt(el.dataset.count);
+    let current = 0;
+    const step = Math.ceil(target / 40);
+    const timer = setInterval(() => {
+      current += step;
+      if (current >= target) {
+        current = target;
+        clearInterval(timer);
+      }
+      el.textContent = current;
+    }, 30);
+  });
+}
+
+
+
+function isCopyrightFeeWaivedRoute() {
+  return (
+    currentFormType === "copyright" &&
+    wizardData.officialDuty === "Yes" &&
+    wizardData.letterRequest === "Approved"
+  );
+}
+
+
+function renderForms() {
+  const categories = [
+    {
+      title: "Patent",
+      id: "patent",
+      icon: "fa-lightbulb",
+      color: "#3b82f6",
+      gradient: "linear-gradient(135deg, #3b82f6, #1d4ed8)",
+      forms: ["Request Form"],
+      onlineAction: "launchPatentOnlineForm()",
+    },
+    {
+      title: "Utility Model",
+      id: "utility",
+      icon: "fa-gears",
+      color: "#6366f1",
+      gradient: "linear-gradient(135deg, #6366f1, #4338ca)",
+      forms: ["Registration Form"],
+      onlineAction: "launchUtilityOnlineForm()",
+    },
+    {
+      title: "Industrial Design",
+      id: "design",
+      icon: "fa-pen-nib",
+      color: "#ec4899",
+      gradient: "linear-gradient(135deg, #ec4899, #be185d)",
+      forms: ["Registration Form"],
+      onlineAction: "launchIndustrialOnlineForm()",
+    },
+    {
+      title: "Trademark",
+      id: "trademark",
+      icon: "fa-stamp",
+      color: "#f59e0b",
+      gradient: "linear-gradient(135deg, #f59e0b, #d97706)",
+      forms: ["Registration Form"]
+    },
+    {
+      title: "Copyright",
+      id: "copyright",
+      icon: "fa-copyright",
+      color: "#10b981",
+      gradient: "linear-gradient(135deg, #10b981, #059669)",
+      forms: [
+        "Registration Form", "Supplemental Form", "Other Services", "Basic ISNI Registration Form"
+      ],
+      onlineAction: "launchCopyrightOnlineForm()",
+    }
+  ];
+
+  return `
+    ${renderBackNav()}
+    <div class="page-header" style="margin-bottom:48px; text-align:center;">
+      <span class="m-eyebrow" style="display:inline-block; margin-bottom:12px;">Official Documentation</span>
+      <h1 style="color:var(--navy); font-weight:900; font-size:2.8rem; margin:0; letter-spacing:-0.5px;">Institutional Forms</h1>
+      <p style="color:var(--gray-500); font-size:1.1rem; margin-top:12px; max-width:600px; margin-left:auto; margin-right:auto;">Access the complete repository of pre-filing documents and official registration forms for all IP categories.</p>
+    </div>
+
+    <div style="display: flex; gap: 16px; scroll-behavior: smooth; justify-content: center; align-items: flex-start; flex-wrap: wrap; max-width: 1200px; margin: 0 auto;">
+      ${categories.map(cat => `
+        <div style="flex: 1; min-width: 200px; max-width: 230px; background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(10px); border-radius: 20px; border: 1px solid var(--gray-200); padding: 24px 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.03); transition: transform 0.3s ease; display: flex; flex-direction: column;"
+             onmouseover="this.style.transform='translateY(-5px)'; this.style.borderColor='${cat.color}66'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.borderColor='var(--gray-200)'">
+          
+          <div style="width: 42px; height: 42px; border-radius: 12px; background: ${cat.gradient}; color: white; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; margin-bottom: 16px; align-self: center; box-shadow: 0 4px 12px ${cat.color}33;">
+            <i class="fa-solid ${cat.icon}"></i>
+          </div>
+          
+          <h2 style="color:var(--navy); font-size: 0.95rem; font-weight: 800; text-align: center; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 0.5px;">${cat.title}</h2>
+          
+          <div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
+            ${cat.forms.map(form => `
+              <div style="background: var(--gray-50); color: var(--gray-700); padding: 10px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-align: center; line-height: 1.3; cursor: pointer; border: 1px solid transparent; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; min-height: 44px;"
+                   onmouseover="this.style.background='white'; this.style.borderColor='${cat.color}44'; this.style.color='var(--navy)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.04)'"
+                   onmouseout="this.style.background='var(--gray-50)'; this.style.borderColor='transparent'; this.style.color='var(--gray-700)'; this.style.boxShadow='none'"
+                   onclick="showToast('Downloading: ${form}')">
+                ${form}
+              </div>
+            `).join('')}
+            ${
+              cat.onlineAction
+                ? `
+                  <button class="btn btn-primary" style="justify-content:center; width:100%; margin-top:6px; padding:12px 14px; font-size:0.78rem;" onclick="${cat.onlineAction}">
+                    <i class="fa-solid fa-file-signature"></i> Fill Out Online Form
+                  </button>
+                `
+                : ""
+            }
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div style="margin-top:20px; padding: 40px; background: white; border-top: 1px solid var(--gray-100); border-radius: 24px; text-align: center; box-shadow: 0 -10px 40px rgba(0,0,0,0.02);">
+      <div style="display: inline-flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--gray-50); border-radius: 50px; margin-bottom: 20px;">
+        <i class="fa-solid fa-circle-info" style="color: var(--navy);"></i>
+        <span style="font-size: 0.85rem; font-weight: 600; color: var(--gray-600);">Need help with the legal requirements? Visit our <a href="#" onclick="navigateTo('ip-guidelines')" style="color: var(--navy); text-decoration: underline;">Guidelines Section</a>.</span>
+      </div>
+      <p style="color:var(--gray-400); font-size: 0.8rem; font-weight: 500;">&copy; 2026 PSU Intellectual Property Office — Authorized Document Repository</p>
+    </div>
+  `;
+}
+
+
+// ===== NOTIFICATIONS =====
+window.toggleNotifications = function () {
+  notifOpen = !notifOpen;
+  const dropdown = document.getElementById("notifDropdown");
+  const bell = document.getElementById("notifBell");
+  if (dropdown) dropdown.classList.toggle("open", notifOpen);
+  if (bell) bell.classList.toggle("active", notifOpen);
+
+  if (notifOpen) {
+    renderNotifications();
+    // Mark as read for current role after 2 seconds
+    setTimeout(() => {
+      const roleNotifs = getCurrentRoleNotifications();
+      roleNotifs.forEach((n) => (n.read = true));
+      renderNotifications();
+    }, 2000);
+  }
+  // Close on outside click
+  if (notifOpen) {
+    setTimeout(() => {
+      document.addEventListener("click", function closeNotif(e) {
+        if (!document.getElementById("notifBell")?.contains(e.target)) {
+          notifOpen = false;
+          document.getElementById("notifDropdown")?.classList.remove("open");
+          document.getElementById("notifBell")?.classList.remove("active");
+          document.removeEventListener("click", closeNotif);
+        }
+      });
+    }, 0);
+  }
+};
+
+let profileDropdownOpen = false;
+window.toggleProfileDropdown = function () {
+  profileDropdownOpen = !profileDropdownOpen;
+  const dropdown = document.getElementById("profileDropdown");
+  const trigger = document.getElementById("profileDropdownWrap");
+  
+  if (dropdown) dropdown.classList.toggle("open", profileDropdownOpen);
+  if (trigger) trigger.classList.toggle("active", profileDropdownOpen);
+
+  // Populate dynamic name if available
+  const nameEl = document.getElementById("dropdownFullUserName");
+  const topName = document.getElementById("topbarUserName");
+  if (nameEl && topName) {
+    nameEl.textContent = topName.textContent;
+  }
+
+  if (profileDropdownOpen) {
+    setTimeout(() => {
+      document.addEventListener("click", function closeProfile(e) {
+        const wrap = document.getElementById("profileDropdownWrap");
+        if (wrap && !wrap.contains(e.target)) {
+          profileDropdownOpen = false;
+          document.getElementById("profileDropdown")?.classList.remove("open");
+          wrap.classList.remove("active");
+          document.removeEventListener("click", closeProfile);
+        }
+      });
+    }, 10);
+  }
+};
+
+// ===== ANNOUNCEMENTS =====
+function renderAdminAnnouncementsPage() {
+  return `
+    <div class="page-header" style="margin-bottom:32px;">
+      <h1>Manage Announcements</h1>
+      <p>Create and edit news, events, and alerts for the landing page.</p>
+    </div>
+
+    <div class="table-container">
+      <div class="table-header">
+        <h3>All Announcements</h3>
+        <button class="btn btn-primary" onclick="showAnnouncementModal()"><i class="fa-solid fa-plus"></i> Add New Announcement</button>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Title</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${announcements.length ? announcements.map(a => `
+              <tr>
+                <td>${a.date}</td>
+                <td><span class="badge ${a.category === "Alert" ? "badge-rejected" : a.category === "Event" ? "badge-review" : "badge-approved"}">${a.category}</span></td>
+                <td><strong>${a.title}</strong></td>
+                <td>
+                  <div class="action-btns">
+                    <button class="btn btn-sm btn-outline-navy" onclick="showAnnouncementModal(${a.id})"><i class="fa-solid fa-edit"></i> Edit</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteAnnouncement(${a.id})"><i class="fa-solid fa-trash"></i> Delete</button>
+                  </div>
+                </td>
+              </tr>
+            `).join('') : '<tr><td colspan="4" style="text-align:center;padding:40px;">No announcements found.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+window.showAnnouncementModal = function(id = null) {
+  const isEdit = id !== null;
+  const a = isEdit ? announcements.find(item => item.id === id) : { title: '', content: '', category: 'News', date: new Date().toISOString().split('T')[0], image: '' };
+  const isAdmin = normalizeRole(currentRole) === 'admin' || normalizeRole(currentRole) === 'superadmin';
+
+  const modalBody = document.getElementById('modalBody');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalOverlay = document.getElementById('modalOverlay');
+
+  if (!isAdmin && isEdit) {
+    // Applicant viewing an announcement
+    modalTitle.innerText = 'Announcement Notice';
+    modalBody.innerHTML = `
+      <div style="padding: 10px;">
+        <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+          <span class="ann-badge ${a.category.toLowerCase()}">${a.category}</span>
+          <span style="font-size: 0.85rem; color: var(--gray-400); font-weight: 600;">Published on ${a.date}</span>
+        </div>
+        <h2 style="font-size: 1.5rem; color: var(--navy); margin-bottom: 16px; font-weight: 800; line-height: 1.3;">${a.title}</h2>
+        <div style="background: var(--gray-50); padding: 24px; border-radius: 16px; color: var(--gray-700); line-height: 1.8; font-size: 1rem; border: 1px solid var(--gray-100);">
+          ${a.content.replace(/\n/g, '<br>')}
+        </div>
+        <div style="margin-top: 30px; text-align: right;">
+          <button class="btn btn-navy" onclick="closeModal()">Close Notice</button>
+        </div>
+      </div>
+    `;
+    modalOverlay.classList.add('active');
+    return;
+  }
+
+  modalTitle.innerText = isEdit ? 'Edit Announcement' : 'Add New Announcement';
+  modalBody.innerHTML = `
+    <form id="announcementForm" onsubmit="saveAnnouncement(event, ${id === null ? 'null' : id})">
+      <div class="form-group" style="margin-bottom: 20px;">
+        <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--navy);">Title</label>
+        <input type="text" id="annTitle" value="${a.title}" required style="width: 100%; padding: 10px; border: 1.5px solid var(--gray-200); border-radius: 8px;" />
+      </div>
+      <div class="form-group" style="margin-bottom: 20px;">
+        <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--navy);">Category</label>
+        <select id="annCategory" style="width: 100%; padding: 10px; border: 1.5px solid var(--gray-200); border-radius: 8px;">
+          <option ${a.category === 'News' ? 'selected' : ''}>News</option>
+          <option ${a.category === 'Event' ? 'selected' : ''}>Event</option>
+          <option ${a.category === 'Alert' ? 'selected' : ''}>Alert</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 20px;">
+        <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--navy);">Date</label>
+        <input type="date" id="annDate" value="${a.date}" required style="width: 100%; padding: 10px; border: 1.5px solid var(--gray-200); border-radius: 8px;" />
+      </div>
+      <div class="form-group" style="margin-bottom: 20px;">
+        <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--navy);">Announcement Image</label>
+        <div class="file-upload-zone" onclick="document.getElementById('annImageInput').click()" style="padding: 20px; border: 2px dashed var(--gray-200); border-radius: 12px; text-align: center; cursor: pointer; transition: all 0.3s ease;">
+          <i class="fa-solid fa-cloud-arrow-up" style="font-size: 2rem; color: var(--gold); margin-bottom: 12px;"></i>
+          <p id="annImageStatus" style="margin: 0; font-size: 0.9rem; color: var(--gray-500);">${a.image ? 'Image selected: ' + a.image.split('/').pop() : 'Click to upload or drag and drop image'}</p>
+          <input type="file" id="annImageInput" hidden accept="image/*" onchange="handleAnnImageUpload(this)" />
+          <input type="hidden" id="annImageUrl" value="${a.image || ''}" />
+        </div>
+        ${a.image ? `<img id="annImagePreview" src="${a.image}" style="margin-top: 10px; max-width: 100%; border-radius: 8px; height: 120px; object-fit: cover;" />` : `<img id="annImagePreview" style="margin-top: 10px; max-width: 100%; border-radius: 8px; height: 120px; object-fit: cover; display: none;" />`}
+      </div>
+      <div class="form-group" style="margin-bottom: 20px;">
+        <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--navy);">Content</label>
+        <textarea id="annContent" rows="4" required style="width: 100%; padding: 10px; border: 1.5px solid var(--gray-200); border-radius: 8px; font-family: inherit;">${a.content}</textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:24px;">
+        <button type="button" class="btn btn-outline-navy" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">${isEdit ? 'Save Changes' : 'Create Announcement'}</button>
+      </div>
+    </form>
+  `;
+  modalOverlay.classList.add('active');
+};
+
+window.handleAnnImageUpload = function(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      document.getElementById('annImageUrl').value = e.target.result;
+      document.getElementById('annImageStatus').innerText = 'Image uploaded: ' + input.files[0].name;
+      const preview = document.getElementById('annImagePreview');
+      preview.src = e.target.result;
+      preview.style.display = 'block';
+    }
+    reader.readAsDataURL(input.files[0]);
+  }
+};
+
+window.saveAnnouncement = function(e, id) {
+  e.preventDefault();
+  const title = document.getElementById('annTitle').value;
+  const category = document.getElementById('annCategory').value;
+  const date = document.getElementById('annDate').value;
+  const content = document.getElementById('annContent').value;
+  const image = document.getElementById('annImageUrl').value || 'images/psu_logo_main.png';
+
+  if (id !== null && id !== undefined && id !== 'null') {
+    const idx = announcements.findIndex(a => a.id == id);
+    if (idx !== -1) {
+      announcements[idx] = { ...announcements[idx], title, category, date, content, image };
+      addAuditLog({
+        accountName: getCurrentUser().name,
+        action: "Updated Announcement",
+        record: announcements[idx].title,
+        details: `Updated the ${category.toLowerCase()} announcement scheduled for ${date}.`,
+        module: "Announcements",
+      });
+      showToast('Announcement updated successfully');
+    }
+  } else {
+    const newId = announcements.length ? Math.max(...announcements.map(a => a.id)) + 1 : 1;
+    announcements.push({ id: newId, title, category, date, content, image });
+    addAuditLog({
+      accountName: getCurrentUser().name,
+      action: "Added Announcement",
+      record: title,
+      details: `Added a new ${category.toLowerCase()} announcement.`,
+      module: "Announcements",
+    });
+    showToast('Announcement created successfully');
+  }
+
+  closeModal();
+  renderLandingAnnouncements();
+  renderDashboardContent('admin-announcements');
+};
+
+window.deleteAnnouncement = function(id) {
+  if (confirm('Are you sure you want to delete this announcement?')) {
+    const idx = announcements.findIndex(a => a.id === id);
+    const deleted = announcements[idx];
+    announcements.splice(idx, 1);
+    if (deleted) {
+      addAuditLog({
+        accountName: getCurrentUser().name,
+        action: "Deleted Announcement",
+        record: deleted.title,
+        details: `Deleted the ${deleted.category.toLowerCase()} announcement dated ${deleted.date}.`,
+        module: "Announcements",
+      });
+    }
+    showToast('Announcement deleted');
+    renderLandingAnnouncements();
+    renderDashboardContent('admin-announcements');
+  }
+};
+
+function renderLandingAnnouncements() {
+  const grid = document.getElementById('announcementGrid');
+  if (!grid) return;
+
+  grid.innerHTML = announcements.map(a => `
+    <div class="announcement-card" style="animation: fadeInUp 0.5s ease forwards;">
+
+      <div class="ann-badge-line">
+        <span class="ann-badge ${a.category.toLowerCase()}">${a.category}</span>
+        <span class="ann-date">${a.date}</span>
+      </div>
+      <h3 class="ann-title">${a.title}</h3>
+      <p class="ann-content">${a.content}</p>
+      <div class="ann-footer">
+        <a href="#" class="ann-link" onclick="event.preventDefault(); ${a.title.toLowerCase().includes('guidelines') ? 'navigateTo(\'guidelines\')' : 'showAnnouncementModal(' + a.id + ')' }">${(normalizeRole(currentRole) === 'admin' || normalizeRole(currentRole) === 'superadmin') ? 'Edit Notice' : 'View Details'} <i class="fa-solid fa-arrow-right"></i></a>
+      </div>
+    </div>
+  `).join('');
+}
+
+window.assignEvaluator = function(submissionId, evaluatorId) {
+  const submission = submissions.find(s => String(s.id) === String(submissionId));
+  if (!submission) return;
+  const previousSpecialist = getAssignedReviewer(submission);
+  const nextId = evaluatorId ? parseInt(evaluatorId, 10) : null;
+  submission.assignedReviewerId = Number.isFinite(nextId) ? nextId : null;
+  submission.assignedEvaluatorId = submission.assignedReviewerId;
+  const specialist = getAssignedReviewer(submission);
+
+  if (specialist) {
+    setActiveUserForRole("reviewer", specialist.id);
+    pushReviewerNotification(
+      specialist.id,
+      "New Specialist Assignment",
+      `${submission.id} has been assigned to you for evaluation.`,
+    );
+    addAuditLog({
+      accountName: getCurrentUser().name,
+      action: previousSpecialist ? "Reassigned Specialist" : "Assigned Specialist",
+      record: submission.id,
+      details: `${submission.title} is now assigned to ${specialist.name}.`,
+      module: submission.type,
+    });
+  } else {
+    addAuditLog({
+      accountName: getCurrentUser().name,
+      action: "Removed Specialist",
+      record: submission.id,
+      details: `Cleared the specialist assignment for ${submission.title}.`,
+      module: submission.type,
+    });
+  }
+
+  showToast(specialist ? `Assigned to ${specialist.name}` : `Assignment removed`);
+  renderDashboardContent('submission-detail');
+};
+
+function getFormTypeKeyFromSubmissionType(type) {
+  const map = {
+    Patent: "patent",
+    Trademark: "trademark",
+    Copyright: "copyright",
+    "Utility Model": "utility",
+    "Industrial Design": "industrial",
+  };
+  return map[type] || "patent";
+}
+
+function normalizeSubmissionWorkflowDefaults() {
+  submissions = submissions.map((submission) => {
+    const paymentStageActive =
+      ["payment-slip-issued", "cashier-receipt", "receipt-submitted"].includes(
+        submission.ipophlStage,
+      ) ||
+      ["payment-slip-issued", "cashier-receipt", "receipt-submitted"].includes(
+        submission.copyrightStage,
+      );
+
+    return {
+      ...submission,
+      formType: submission.formType || getFormTypeKeyFromSubmissionType(submission.type),
+      requirementUploads: submission.requirementUploads || {},
+      paymentRequested:
+        submission.paymentExempt
+          ? false
+          : (submission.paymentRequested ??
+              (submission.status === "Payment Requested" ||
+                paymentStageActive ||
+                (submission.paymentVerified === false &&
+                  (submission.officialReceiptNumber || "")
+                    .toLowerCase()
+                    .includes("pending")))),
+      paymentProofUploaded:
+        submission.paymentProofUploaded ?? Boolean(submission.paymentProofFile),
+      paymentProofFile: submission.paymentProofFile || null,
+    };
+  });
+}
+
+normalizeSubmissionWorkflowDefaults();
+
+function statusBadge(status) {
+  const m = {
+    Approved: "badge-approved",
+    Pending: "badge-pending",
+    "Under Review": "badge-review",
+    Validated: "badge-approved",
+    "Payment Requested": "badge-review",
+    Rejected: "badge-rejected",
+    Cancelled: "badge-rejected",
+    Archived: "badge-rejected",
+    Draft: "badge-pending",
+    "Awaiting Documents": "badge-review",
+  };
+  return `<span class="badge ${m[status] || "badge-pending"}">${status}</span>`;
+}
+
+function isPatentGoogleFlow() {
+  return currentFormType === "patent" && submissionMethod === "online";
+}
+
+function getFormGuideContent() {
+  const titles = {
+    patent: "Patent Application Guide",
+    trademark: "Trademark Registration Guide",
+    copyright: "Copyright Registration Guide",
+    utility: "Utility Model Guide",
+    industrial: "Industrial Design Guide",
+  };
+  const docs = getRequiredDocumentsForType(currentFormType);
+  const steps = FORM_GUIDE_STEPS[currentFormType] || FORM_GUIDE_STEPS.patent;
+
+  return `
+    <div class="form-guide-panel open">
+      <div class="form-guide-toggle" style="cursor:default;">
+        <span><i class="fa-solid fa-list-check" style="color:var(--gold)"></i> <strong>${titles[currentFormType] || titles.patent}</strong> - Required Documents and Steps</span>
+        <span class="badge badge-pending" style="font-size:0.68rem;">ALWAYS VISIBLE</span>
+      </div>
+      <div class="form-guide-body" style="max-height:none;">
+        <div class="form-guide-cols">
+          <div>
+            <h4><i class="fa-solid fa-list-ol"></i> Steps</h4>
+            <ol class="guide-steps-list">${steps.map((step) => `<li>${step}</li>`).join("")}</ol>
+          </div>
+          <div>
+            <h4><i class="fa-solid fa-file-lines"></i> Required Documents</h4>
+            <ul class="guide-docs-list">${docs.map((doc) => `<li><i class="fa-solid fa-circle-check" style="color:var(--green);font-size:.8rem"></i> ${doc.name}</li>`).join("")}</ul>
+          </div>
+        </div>
+        <div style="margin:0 24px 24px; padding:14px 16px; border-radius:12px; background:rgba(59,130,246,0.05); border:1px solid rgba(59,130,246,0.12); color:var(--gray-600); font-size:0.82rem; line-height:1.6;">
+          Payment is excluded from the initial submission. The system reveals the Proof of Payment step only when an evaluator requests it after review.
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function validateWizardStep() {
+  const stepContainer = document.getElementById("wizardBody");
+  if (!stepContainer) return true;
+
+  if (currentWizardStep === 3) {
+    const missing =
+      getRequiredDocumentCount(currentFormType) -
+      getUploadedRequiredCount(currentFormType, wizardData);
+    if (missing > 0) {
+      showToast(
+        `Upload ${missing} more required document${missing > 1 ? "s" : ""} before proceeding.`,
+        "error",
+      );
+      return false;
+    }
+    if (!isCopyrightGoogleFlow()) {
+      return true;
+    }
+  }
+
+  const requiredFields = stepContainer.querySelectorAll("[required]:not([disabled])");
+  let isValid = true;
+  requiredFields.forEach((field) => {
+    if (!String(field.value || "").trim()) {
+      field.style.border = "1.5px solid var(--red)";
+      isValid = false;
+    } else {
+      field.style.border = "1px solid var(--gray-200)";
+    }
+  });
+
+  if (!isValid) {
+    showToast("Please fill in all required fields (*) before proceeding.", "error");
+  }
+
+  return isValid;
+}
+
+function captureWizardData() {
+  if (isCopyrightGoogleFlow()) {
+    captureCopyrightGoogleData();
+    return;
+  }
+
+  if (isUtilityGoogleFlow()) {
+    captureUtilityGoogleData();
+    return;
+  }
+
+  if (isIndustrialGoogleFlow()) {
+    captureIndustrialGoogleData();
+    return;
+  }
+
+  if (isPatentGoogleFlow()) {
+    const currentUser = getCurrentUser();
+
+    wizardData.title =
+      document.getElementById("patent-title")?.value || wizardData.title || "";
+    wizardData.applicationRoute =
+      document.querySelector('input[name="applicationRoute"]:checked')?.value ||
+      wizardData.applicationRoute ||
+      "direct";
+    wizardData.priorityClaim =
+      document.querySelector('input[name="priorityClaim"]:checked')?.value ||
+      wizardData.priorityClaim ||
+      "no";
+    wizardData.divisionalParentApplicationNo =
+      document.getElementById("patent-div-parent-no")?.value ||
+      wizardData.divisionalParentApplicationNo ||
+      "";
+    wizardData.divisionalParentFilingDate =
+      document.getElementById("patent-div-parent-date")?.value ||
+      wizardData.divisionalParentFilingDate ||
+      "";
+    wizardData.priorityNumber =
+      document.getElementById("patent-priority-number")?.value ||
+      wizardData.priorityNumber ||
+      "";
+    wizardData.priorityDate =
+      document.getElementById("patent-priority-date")?.value ||
+      wizardData.priorityDate ||
+      "";
+    wizardData.priorityCountry =
+      document.getElementById("patent-priority-country")?.value ||
+      wizardData.priorityCountry ||
+      "";
+    wizardData.priorityCertifiedCopy =
+      document.getElementById("patent-priority-certified")?.value ||
+      wizardData.priorityCertifiedCopy ||
+      "";
+    wizardData.internationalAppNo =
+      document.getElementById("patent-intl-app-no")?.value ||
+      wizardData.internationalAppNo ||
+      "";
+    wizardData.internationalFileDate =
+      document.getElementById("patent-intl-file-date")?.value ||
+      wizardData.internationalFileDate ||
+      "";
+    wizardData.internationalPublicationNo =
+      document.getElementById("patent-intl-pub-no")?.value ||
+      wizardData.internationalPublicationNo ||
+      "";
+    wizardData.internationalPublicationDate =
+      document.getElementById("patent-intl-pub-date")?.value ||
+      wizardData.internationalPublicationDate ||
+      "";
+    wizardData.applicantType =
+      document.querySelector('input[name="applicantType"]:checked')?.value ||
+      wizardData.applicantType ||
+      "individual";
+    wizardData.entityStatus =
+      document.querySelector('input[name="entityStatus"]:checked')?.value ||
+      wizardData.entityStatus ||
+      "small";
+    wizardData.applicantCompany =
+      document.getElementById("patent-app-company")?.value ||
+      wizardData.applicantCompany ||
+      "";
+    wizardData.applicantPosition =
+      document.getElementById("patent-app-position")?.value ||
+      wizardData.applicantPosition ||
+      "";
+    wizardData.applicantSex =
+      document.querySelector('input[name="applicantSex"]:checked')?.value ||
+      wizardData.applicantSex ||
+      "";
+    wizardData.applicantLastName =
+      document.getElementById("patent-app-last-name")?.value ||
+      wizardData.applicantLastName ||
+      "";
+    wizardData.applicantFirstName =
+      document.getElementById("patent-app-first-name")?.value ||
+      wizardData.applicantFirstName ||
+      "";
+    wizardData.applicantMiddleName =
+      document.getElementById("patent-app-middle-name")?.value ||
+      wizardData.applicantMiddleName ||
+      "";
+    wizardData.applicantAddress =
+      document.getElementById("patent-app-address")?.value ||
+      wizardData.applicantAddress ||
+      "";
+    wizardData.applicantTown =
+      document.getElementById("patent-app-town")?.value ||
+      wizardData.applicantTown ||
+      "";
+    wizardData.applicantProvince =
+      document.getElementById("patent-app-province")?.value ||
+      wizardData.applicantProvince ||
+      "";
+    wizardData.applicantZip =
+      document.getElementById("patent-app-zip")?.value ||
+      wizardData.applicantZip ||
+      "";
+    wizardData.applicantCountry =
+      document.getElementById("patent-app-country")?.value ||
+      wizardData.applicantCountry ||
+      "Philippines";
+    wizardData.applicantContact =
+      document.getElementById("patent-app-contact")?.value ||
+      wizardData.applicantContact ||
+      "";
+    wizardData.applicantEmail =
+      document.getElementById("patent-app-email")?.value ||
+      wizardData.applicantEmail ||
+      currentUser.email ||
+      "";
+    wizardData.applicantNationality =
+      document.getElementById("patent-app-nationality")?.value ||
+      wizardData.applicantNationality ||
+      "";
+    wizardData.inventorSex =
+      document.querySelector('input[name="inventorSex"]:checked')?.value ||
+      wizardData.inventorSex ||
+      "";
+    wizardData.inventorLastName =
+      document.getElementById("patent-inv-last-name")?.value ||
+      wizardData.inventorLastName ||
+      "";
+    wizardData.inventorFirstName =
+      document.getElementById("patent-inv-first-name")?.value ||
+      wizardData.inventorFirstName ||
+      "";
+    wizardData.inventorMiddleName =
+      document.getElementById("patent-inv-middle-name")?.value ||
+      wizardData.inventorMiddleName ||
+      "";
+    wizardData.inventorAddress =
+      document.getElementById("patent-inv-address")?.value ||
+      wizardData.inventorAddress ||
+      "";
+    wizardData.inventorTown =
+      document.getElementById("patent-inv-town")?.value ||
+      wizardData.inventorTown ||
+      "";
+    wizardData.inventorProvince =
+      document.getElementById("patent-inv-province")?.value ||
+      wizardData.inventorProvince ||
+      "";
+    wizardData.inventorZip =
+      document.getElementById("patent-inv-zip")?.value ||
+      wizardData.inventorZip ||
+      "";
+    wizardData.inventorCountry =
+      document.getElementById("patent-inv-country")?.value ||
+      wizardData.inventorCountry ||
+      "Philippines";
+    wizardData.inventorContact =
+      document.getElementById("patent-inv-contact")?.value ||
+      wizardData.inventorContact ||
+      "";
+    wizardData.inventorEmail =
+      document.getElementById("patent-inv-email")?.value ||
+      wizardData.inventorEmail ||
+      "";
+    wizardData.inventorNationality =
+      document.getElementById("patent-inv-nationality")?.value ||
+      wizardData.inventorNationality ||
+      "";
+    wizardData.agentRegistrationNo =
+      document.getElementById("patent-agent-no")?.value ||
+      wizardData.agentRegistrationNo ||
+      "";
+    wizardData.agentCompany =
+      document.getElementById("patent-agent-company")?.value ||
+      wizardData.agentCompany ||
+      "";
+    wizardData.agentPosition =
+      document.getElementById("patent-agent-position")?.value ||
+      wizardData.agentPosition ||
+      "";
+    wizardData.agentSex =
+      document.querySelector('input[name="agentSex"]:checked')?.value ||
+      wizardData.agentSex ||
+      "";
+    wizardData.agentLastName =
+      document.getElementById("patent-agent-last-name")?.value ||
+      wizardData.agentLastName ||
+      "";
+    wizardData.agentFirstName =
+      document.getElementById("patent-agent-first-name")?.value ||
+      wizardData.agentFirstName ||
+      "";
+    wizardData.agentMiddleName =
+      document.getElementById("patent-agent-middle-name")?.value ||
+      wizardData.agentMiddleName ||
+      "";
+    wizardData.agentAddress =
+      document.getElementById("patent-agent-address")?.value ||
+      wizardData.agentAddress ||
+      "";
+    wizardData.agentTown =
+      document.getElementById("patent-agent-town")?.value ||
+      wizardData.agentTown ||
+      "";
+    wizardData.agentProvince =
+      document.getElementById("patent-agent-province")?.value ||
+      wizardData.agentProvince ||
+      "";
+    wizardData.agentZip =
+      document.getElementById("patent-agent-zip")?.value ||
+      wizardData.agentZip ||
+      "";
+    wizardData.agentCountry =
+      document.getElementById("patent-agent-country")?.value ||
+      wizardData.agentCountry ||
+      "Philippines";
+    wizardData.agentContact =
+      document.getElementById("patent-agent-contact")?.value ||
+      wizardData.agentContact ||
+      "";
+    wizardData.agentEmail =
+      document.getElementById("patent-agent-email")?.value ||
+      wizardData.agentEmail ||
+      "";
+    wizardData.agentNationality =
+      document.getElementById("patent-agent-nationality")?.value ||
+      wizardData.agentNationality ||
+      "";
+    wizardData.drawingsCount =
+      document.getElementById("patent-drawings-count")?.value ||
+      wizardData.drawingsCount ||
+      "";
+    wizardData.claimsCount =
+      document.getElementById("patent-claims-count")?.value ||
+      wizardData.claimsCount ||
+      "";
+    wizardData.supportingNotes =
+      document.getElementById("patent-supporting-notes")?.value ||
+      wizardData.supportingNotes ||
+      "";
+    wizardData.figureNumber =
+      document.getElementById("patent-figure-number")?.value ||
+      wizardData.figureNumber ||
+      "";
+    wizardData.signaturePrintedName =
+      document.getElementById("patent-signature-name")?.value ||
+      wizardData.signaturePrintedName ||
+      "";
+    wizardData.certificateDelivery =
+      document.querySelector('input[name="certificateDelivery"]:checked')?.value ||
+      wizardData.certificateDelivery ||
+      "pickup";
+    wizardData.biologicalMaterial =
+      document.querySelector('input[name="biologicalMaterial"]:checked')?.value ||
+      wizardData.biologicalMaterial ||
+      "no";
+    wizardData.biologicalMaterialDetails =
+      document.getElementById("patent-bio-details")?.value ||
+      wizardData.biologicalMaterialDetails ||
+      "";
+    wizardData.traditionalKnowledge =
+      document.querySelector('input[name="traditionalKnowledge"]:checked')?.value ||
+      wizardData.traditionalKnowledge ||
+      "no";
+    wizardData.traditionalKnowledgeDetails =
+      document.getElementById("patent-traditional-details")?.value ||
+      wizardData.traditionalKnowledgeDetails ||
+      "";
+    wizardData.indigenousKnowledge =
+      document.querySelector('input[name="indigenousKnowledge"]:checked')?.value ||
+      wizardData.indigenousKnowledge ||
+      "no";
+    wizardData.indigenousKnowledgeDetails =
+      document.getElementById("patent-indigenous-details")?.value ||
+      wizardData.indigenousKnowledgeDetails ||
+      "";
+    wizardData.privacyAgreement =
+      document.querySelector('input[name="privacyAgreement"]:checked')?.value ||
+      wizardData.privacyAgreement ||
+      "agree";
+    wizardData.name = [
+      wizardData.applicantFirstName,
+      wizardData.applicantMiddleName,
+      wizardData.applicantLastName,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    wizardData.email = wizardData.applicantEmail || currentUser.email || "";
+    wizardData.contact = wizardData.applicantContact || "";
+    wizardData.dept = wizardData.applicantCompany || currentUser.dept || "";
+    wizardData.description = wizardData.supportingNotes || wizardData.title || "";
+    wizardData.signaturePrintedName =
+      wizardData.signaturePrintedName || wizardData.name;
+    syncRequirementUploadsToFiles("patent");
+    return;
+  }
+
+  if (currentWizardStep === 1) {
+    wizardData.name =
+      document.getElementById("wiz-name")?.value || wizardData.name || "";
+    wizardData.email =
+      document.getElementById("wiz-email")?.value || wizardData.email || "";
+    wizardData.college =
+      document.getElementById("wiz-college")?.value || wizardData.college || "";
+    wizardData.dept =
+      wizardData.college || wizardData.dept || getCurrentUser().dept || "";
+    wizardData.contact =
+      document.getElementById("wiz-contact")?.value || wizardData.contact || "";
+    wizardData.applicantId =
+      document.getElementById("wiz-id")?.value || wizardData.applicantId || "";
+  }
+
+  if (currentWizardStep === 2) {
+    wizardData.title =
+      document.getElementById("wiz-title")?.value || wizardData.title || "";
+    wizardData.date =
+      document.getElementById("wiz-date")?.value || wizardData.date || "";
+    wizardData.desc =
+      document.getElementById("wiz-desc")?.value || wizardData.desc || "";
+    wizardData.field =
+      document.getElementById("wiz-field")?.value || wizardData.field || "";
+    wizardData.abstract =
+      document.getElementById("wiz-abstract")?.value ||
+      wizardData.abstract ||
+      "";
+    wizardData.claims =
+      document.getElementById("wiz-claims")?.value || wizardData.claims || "";
+    wizardData.marktype =
+      document.getElementById("wiz-marktype")?.value ||
+      wizardData.marktype ||
+      "";
+    wizardData.colorclaim =
+      document.getElementById("wiz-colorclaim")?.value ||
+      wizardData.colorclaim ||
+      "";
+    wizardData.worktype =
+      document.getElementById("wiz-worktype")?.value ||
+      wizardData.worktype ||
+      "";
+    wizardData.reglane =
+      document.getElementById("wiz-reglane")?.value ||
+      wizardData.reglane ||
+      "";
+    wizardData.prodcat =
+      document.getElementById("wiz-prodcat")?.value || wizardData.prodcat || "";
+    wizardData.designtype =
+      document.getElementById("wiz-designtype")?.value ||
+      wizardData.designtype ||
+      "";
+    wizardData.industrial =
+      document.getElementById("wiz-industrial")?.value ||
+      wizardData.industrial ||
+      "";
+    wizardData.novelty =
+      document.getElementById("wiz-novelty")?.value ||
+      wizardData.novelty ||
+      "";
+  }
+
+  syncRequirementUploadsToFiles(currentFormType, wizardData);
+}
+
+function handleRequirementUpload(requirementKey, input, formType = currentFormType) {
+  if (!input?.files?.length) return;
+  const file = input.files[0];
+  const requirement =
+    getRequiredDocumentsForType(formType).find((doc) => doc.key === requirementKey) ||
+    { name: requirementKey };
+
+  const uploads = ensureRequirementUploads(wizardData);
+  uploads[requirementKey] = {
+    name: file.name,
+    size: file.size,
+    type: file.type,
+    requirementName: requirement.name,
+  };
+
+  syncRequirementUploadsToFiles(formType, wizardData);
+  showToast(`${requirement.name} uploaded.`);
+  refreshWizard();
+}
+
+function nextWizardStep() {
+  captureWizardData();
+  if (!validateWizardStep()) return;
+
+  if (currentWizardStep < 4) {
+    if (currentWizardStep === 1 && submissionMethod === "upload") {
+      currentWizardStep = 3;
+    } else {
+      currentWizardStep++;
+    }
+    refreshWizard();
+  }
+}
+
+function renderStep3() {
+  const uploadedCount = getUploadedRequiredCount(currentFormType, wizardData);
+  const totalRequired = getRequiredDocumentCount(currentFormType);
+  const remaining = Math.max(0, totalRequired - uploadedCount);
+  const visibleStatus = wizardData.paymentRequested ? "Payment Requested" : "Pending";
+
+  return `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+      <h3 style="margin:0;">Required Documents and Steps</h3>
+      <div style="background:var(--gray-50); padding:4px 12px; border-radius:20px; font-size:0.75rem; font-weight:700; color:var(--gray-500); border:1px solid var(--gray-200);">
+        ${uploadedCount} of ${totalRequired} REQUIRED UPLOADED
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:24px;">
+      <div style="padding:18px; background:white; border:1px solid var(--gray-100); border-radius:14px;">
+        <div style="font-size:0.75rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:var(--gray-400); margin-bottom:8px;">Submission Progress</div>
+        <div style="font-size:1.7rem; font-weight:800; color:var(--navy);">${uploadedCount}/${totalRequired}</div>
+        <div style="font-size:0.82rem; color:var(--gray-500); margin-top:6px;">Required documents uploaded</div>
+      </div>
+      <div style="padding:18px; background:white; border:1px solid var(--gray-100); border-radius:14px;">
+        <div style="font-size:0.75rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:var(--gray-400); margin-bottom:8px;">Applicant Status</div>
+        <div style="font-size:1rem; font-weight:800; color:var(--navy);">${visibleStatus}</div>
+        <div style="font-size:0.82rem; color:var(--gray-500); margin-top:6px;">Visible to applicants throughout the review cycle</div>
+      </div>
+      <div style="padding:18px; background:white; border:1px solid var(--gray-100); border-radius:14px;">
+        <div style="font-size:0.75rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:var(--gray-400); margin-bottom:8px;">Payment Step</div>
+        <div style="font-size:1rem; font-weight:800; color:var(--navy);">${wizardData.paymentRequested ? "Requested" : "Not Requested"}</div>
+        <div style="font-size:0.82rem; color:var(--gray-500); margin-top:6px;">Payment stays out of initial submission</div>
+      </div>
+    </div>
+
+    <div class="requirement-checklist" style="background:linear-gradient(to right, #f8fafc, #ffffff); border-radius:16px; padding:24px; margin-bottom:32px; border:1.5px solid var(--gray-100); box-shadow:0 4px 6px -1px rgba(0,0,0,0.02);">
+      <h4 style="font-size:.9rem; color:var(--navy); margin-bottom:16px; display:flex; align-items:center; gap:8px;">
+        <i class="fa-solid fa-clipboard-list" style="color:var(--gold);"></i>
+        Required Documents Checklist
+      </h4>
+      <p style="font-size:0.82rem; color:var(--gray-500); margin-bottom:16px; line-height:1.6;">Each requirement is labeled individually below so applicants always know exactly which file they are attaching.</p>
+      ${renderRequirementChecklistPanel(currentFormType)}
+    </div>
+
+    <div style="border:1.5px solid var(--gray-100); background:white; border-radius:20px; padding:24px;">
+      <div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; margin-bottom:20px; flex-wrap:wrap;">
+        <div>
+          <h4 style="color:var(--navy); margin-bottom:6px;">Dynamic Requirement Uploads</h4>
+          <p style="color:var(--gray-500); font-size:0.88rem; line-height:1.6; margin:0;">Payment is not part of initial submission. The Proof of Payment upload appears only when the evaluator later requests it.</p>
+        </div>
+        <span class="badge ${remaining === 0 ? "badge-approved" : "badge-pending"}" style="font-size:0.72rem;">
+          ${remaining === 0 ? "ALL REQUIRED FILES UPLOADED" : `${remaining} REQUIRED FILE${remaining > 1 ? "S" : ""} REMAINING`}
+        </span>
+      </div>
+      ${renderDynamicRequirementUploaders(currentFormType)}
+      <div id="uploadStatus" style="margin-top:24px;">
+        ${uploadedCount > 0 ? renderUploadedFiles() : ""}
+      </div>
+      <div style="margin-top:24px;">
+        ${renderConditionalPaymentUploadPanel(wizardData, { infoOnly: true })}
+      </div>
+    </div>
+  `;
+}
+
+function renderStep4Review() {
+  const val = (v) =>
+    v
+      ? `<span class="value">${v}</span>`
+      : `<span class="value" style="color:var(--gray-400);font-style:italic;">Not provided</span>`;
+
+  return `
+    <h3 style="margin-bottom:24px">Review Your Application</h3>
+    <div class="review-section">
+      <h4><i class="fa-solid fa-user" style="color:var(--gold);margin-right:6px"></i>Applicant Information</h4>
+      <div class="review-grid">
+        <div class="review-item"><span class="label">Name</span>${val(wizardData.name)}</div>
+        <div class="review-item"><span class="label">Email</span>${val(wizardData.email)}</div>
+        <div class="review-item"><span class="label">College</span>${val(wizardData.college)}</div>
+        ${wizardData.contact ? `<div class="review-item"><span class="label">Contact</span>${val(wizardData.contact)}</div>` : ""}
+      </div>
+    </div>
+
+    <div class="review-section">
+      <h4><i class="fa-solid fa-file-lines" style="color:var(--gold);margin-right:6px"></i>${getStep2Label()}</h4>
+      <div class="review-grid">
+        <div class="review-item"><span class="label">Title</span>${val(wizardData.title)}</div>
+        ${wizardData.date ? `<div class="review-item"><span class="label">Date</span>${val(wizardData.date)}</div>` : ""}
+        ${wizardData.field ? `<div class="review-item"><span class="label">Field</span>${val(wizardData.field)}</div>` : ""}
+        ${wizardData.marktype ? `<div class="review-item"><span class="label">Mark Type</span>${val(wizardData.marktype)}</div>` : ""}
+        ${wizardData.worktype ? `<div class="review-item"><span class="label">Work Type</span>${val(wizardData.worktype)}</div>` : ""}
+        ${wizardData.prodcat ? `<div class="review-item"><span class="label">Product Category</span>${val(wizardData.prodcat)}</div>` : ""}
+        ${wizardData.designtype ? `<div class="review-item"><span class="label">Design Type</span>${val(wizardData.designtype)}</div>` : ""}
+        ${wizardData.reglane ? `<div class="review-item"><span class="label">Registration Lane</span>${val(wizardData.reglane)}</div>` : ""}
+      </div>
+      ${wizardData.desc ? `<div class="review-item" style="margin-top:12px"><span class="label">Description</span><span class="value" style="white-space:pre-wrap;line-height:1.6">${wizardData.desc.substring(0, 400)}${wizardData.desc.length > 400 ? "..." : ""}</span></div>` : ""}
+    </div>
+
+    <div class="review-section">
+      <h4><i class="fa-solid fa-paperclip" style="color:var(--gold);margin-right:6px"></i>Documents & Status</h4>
+      <div style="margin-top:16px; margin-bottom:16px;">${renderRequirementChecklistPanel(currentFormType, { compact: true })}</div>
+      <p style="color:var(--gray-500);font-size:.9rem; line-height:1.6;">Initial submission ends here. If the evaluator later requests payment, the Proof of Payment upload field will appear on the application detail page.</p>
+      <div style="margin-top:16px;">${renderApplicantStatusLegend("Pending")}</div>
+    </div>
+
+    <div style="padding:16px 20px;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:10px;margin-top:4px;font-size:.85rem;color:#92400e;display:flex;gap:10px;align-items:flex-start">
+      <i class="fa-solid fa-person-chalkboard" style="color:#d97706;margin-top:2px"></i>
+      <div><strong>Manual Review Policy:</strong> Your submission will be reviewed by PSU IP Office staff. No AI-driven assessment occurs. You will be notified at your registered email once review is complete.</div>
+    </div>
+  `;
+}
+
+function submitForm() {
+  captureWizardData();
+
+  if (
+    getUploadedRequiredCount(currentFormType, wizardData) <
+    getRequiredDocumentCount(currentFormType)
+  ) {
+    showToast("Upload all required documents before submitting.", "error");
+    return;
+  }
+
+  const typeMap = {
+    patent: "Patent",
+    trademark: "Trademark",
+    copyright: "Copyright",
+    utility: "Utility Model",
+    industrial: "Industrial Design",
+  };
+  const prefix = {
+    patent: "PAT",
+    trademark: "TM",
+    copyright: "COP",
+    utility: "UM",
+    industrial: "ID",
+  };
+  const refNum = `PSU-${prefix[currentFormType]}-2026-${String(submissions.length + 1).padStart(3, "0")}`;
+
+  if (isPatentGoogleFlow()) {
+    const currentUser = getCurrentUser();
+    const applicantName = [
+      wizardData.applicantFirstName,
+      wizardData.applicantMiddleName,
+      wizardData.applicantLastName,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+    const newPatentSubmission = {
+      id: refNum,
+      type: "Patent",
+      formType: "patent",
+      title: wizardData.title || "Untitled Patent Application",
+      applicant: applicantName || "Unnamed Applicant",
+      department: wizardData.applicantCompany || currentUser.dept || "Patent Filing",
+      email: wizardData.applicantEmail || currentUser.email || "",
+      contact: wizardData.applicantContact || "",
+      status: "Pending",
+      date: new Date().toISOString().split("T")[0],
+      description:
+        wizardData.supportingNotes ||
+        "Patent request generated through the guided Form 100 workflow.",
+      requirementUploads: { ...ensureRequirementUploads(wizardData) },
+      files: [...(wizardData.files || [])],
+      paymentRequested: false,
+      paymentVerified: false,
+      paymentProofUploaded: false,
+      paymentProofFile: null,
+      frozen: false,
+      formStyle: "Form 100",
+      filingMethod: "Guided Online Form",
+      formData: { ...wizardData },
+    };
+
+    syncSubmissionWorkflowState(newPatentSubmission);
+    submissions.unshift(newPatentSubmission);
+    selectedSubmissionId = refNum;
+
+    const patentConfirmationTarget =
+      currentPage === "forms"
+        ? document.getElementById("formsPublicContent")
+        : document.getElementById("main-content");
+    if (!patentConfirmationTarget) return;
+
+    patentConfirmationTarget.innerHTML = `
+      <div class="patent-confirmation-shell">
+        <div class="confirmation-screen">
+          <div class="check-circle"><i class="fa-solid fa-check"></i></div>
+          <h2>Patent request submitted</h2>
+          <p style="color:var(--gray-500)">The application was received and is now pending evaluator review. The final Form 100 preview is shown below.</p>
+          <div class="ref-number">${refNum}</div>
+          <p style="font-size:.85rem;color:var(--gray-400);margin-bottom:24px">Internal tracking reference for this guided submission.</p>
+          <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+            ${
+              currentPage === "forms"
+                ? `<button class="btn btn-primary" onclick="navigateTo('forms')"><i class="fa-solid fa-arrow-left"></i> Back to Forms</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('login')"><i class="fa-solid fa-right-to-bracket"></i> Login to Track</button>`
+                : `<button class="btn btn-primary" onclick="navigateTo('user-dashboard')"><i class="fa-solid fa-chart-line"></i> Go to Dashboard</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('user-submissions')"><i class="fa-solid fa-file-lines"></i> View Submissions</button>`
+            }
+          </div>
+        </div>
+
+        <div class="patent-gform-card patent-gform-card--sheet" style="margin-top:24px;">
+          ${renderPatentFormSheetBundle()}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (isCopyrightGoogleFlow()) {
+    const currentUser = getCurrentUser();
+    const ownerName =
+      wizardData.copyrightOwnerMode === "institutional"
+        ? wizardData.copyrightOwnerInstitutionName
+        : [
+            wizardData.copyrightOwnerFirstName,
+            wizardData.copyrightOwnerMiddleName,
+            wizardData.copyrightOwnerSurname,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .trim();
+    const authorName = [
+      wizardData.copyrightAuthorFirstName,
+      wizardData.copyrightAuthorMiddleName,
+      wizardData.copyrightAuthorSurname,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    const applicantName = ownerName || authorName || currentUser.name;
+
+    const newCopyrightSubmission = {
+      id: refNum,
+      type: "Copyright",
+      formType: "copyright",
+      title: wizardData.copyrightWorkTitle || wizardData.title || "Untitled Copyright Work",
+      applicant: applicantName,
+      department:
+        wizardData.copyrightOwnerInstitutionName ||
+        currentUser.dept ||
+        "Copyright Filing",
+      email:
+        wizardData.copyrightOwnerEmail ||
+        wizardData.copyrightAuthorEmail ||
+        currentUser.email ||
+        "",
+      contact:
+        wizardData.copyrightOwnerContact ||
+        wizardData.copyrightAuthorContact ||
+        "",
+      status: "Pending",
+      date: new Date().toISOString().split("T")[0],
+      description:
+        wizardData.copyrightDerivativeType ||
+        wizardData.copyrightAiDetails ||
+        "Copyright registry enrollment generated through the guided BCRR workflow.",
+      requirementUploads: { ...ensureRequirementUploads(wizardData) },
+      files: [...(wizardData.files || [])],
+      paymentRequested: false,
+      paymentVerified: false,
+      paymentProofUploaded: false,
+      paymentProofFile: null,
+      frozen: false,
+      formStyle: "BCRR Form 2025-1",
+      filingMethod: "Guided Online Form",
+      workType: wizardData.copyrightWorkClassification || "",
+      formData: { ...wizardData },
+    };
+
+    syncSubmissionWorkflowState(newCopyrightSubmission);
+    submissions.unshift(newCopyrightSubmission);
+    selectedSubmissionId = refNum;
+
+    const copyrightConfirmationTarget =
+      currentPage === "forms"
+        ? document.getElementById("formsPublicContent")
+        : document.getElementById("main-content");
+    if (!copyrightConfirmationTarget) return;
+
+    copyrightConfirmationTarget.innerHTML = `
+      <div class="patent-confirmation-shell">
+        <div class="confirmation-screen">
+          <div class="check-circle"><i class="fa-solid fa-check"></i></div>
+          <h2>Copyright form submitted</h2>
+          <p style="color:var(--gray-500)">The BCRR enrollment form was received and is now pending evaluator review. The final three-page preview is shown below.</p>
+          <div class="ref-number">${refNum}</div>
+          <p style="font-size:.85rem;color:var(--gray-400);margin-bottom:24px">Internal tracking reference for this guided submission.</p>
+          <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+            ${
+              currentPage === "forms"
+                ? `<button class="btn btn-primary" onclick="navigateTo('forms')"><i class="fa-solid fa-arrow-left"></i> Back to Forms</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('login')"><i class="fa-solid fa-right-to-bracket"></i> Login to Track</button>`
+                : `<button class="btn btn-primary" onclick="navigateTo('user-dashboard')"><i class="fa-solid fa-chart-line"></i> Go to Dashboard</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('user-submissions')"><i class="fa-solid fa-file-lines"></i> View Submissions</button>`
+            }
+          </div>
+        </div>
+
+        <div class="patent-gform-card patent-gform-card--sheet" style="margin-top:24px;">
+          ${renderCopyrightFormSheetBundle()}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (isUtilityGoogleFlow()) {
+    const currentUser = getCurrentUser();
+    const applicantName =
+      getPartyPrintedName("utilityApplicant") || currentUser.name;
+
+    const newUtilitySubmission = {
+      id: refNum,
+      type: "Utility Model",
+      formType: "utility",
+      title: wizardData.title || "Untitled Utility Model",
+      applicant: applicantName,
+      department:
+        wizardData.utilityApplicantOrganization ||
+        currentUser.dept ||
+        "Utility Model Filing",
+      email: wizardData.utilityApplicantEmail || currentUser.email || "",
+      contact: wizardData.utilityApplicantContact || "",
+      status: "Pending",
+      date: new Date().toISOString().split("T")[0],
+      description:
+        wizardData.utilityNaturePurpose ||
+        wizardData.desc ||
+        "Utility model filing generated through the guided Form 200 workflow.",
+      requirementUploads: { ...ensureRequirementUploads(wizardData) },
+      files: [...(wizardData.files || [])],
+      paymentRequested: false,
+      paymentVerified: false,
+      paymentProofUploaded: false,
+      paymentProofFile: null,
+      frozen: false,
+      formStyle: "IPOPHL Form 200",
+      filingMethod: "Guided Online Form",
+      field: wizardData.field || "",
+      formData: { ...wizardData },
+    };
+
+    syncSubmissionWorkflowState(newUtilitySubmission);
+    submissions.unshift(newUtilitySubmission);
+    selectedSubmissionId = refNum;
+
+    const utilityConfirmationTarget =
+      currentPage === "forms"
+        ? document.getElementById("formsPublicContent")
+        : document.getElementById("main-content");
+    if (!utilityConfirmationTarget) return;
+
+    utilityConfirmationTarget.innerHTML = `
+      <div class="patent-confirmation-shell">
+        <div class="confirmation-screen">
+          <div class="check-circle"><i class="fa-solid fa-check"></i></div>
+          <h2>Utility model form submitted</h2>
+          <p style="color:var(--gray-500)">The Form 200 filing packet was received and is now pending evaluator review. The final preview is shown below.</p>
+          <div class="ref-number">${refNum}</div>
+          <p style="font-size:.85rem;color:var(--gray-400);margin-bottom:24px">Internal tracking reference for this guided submission.</p>
+          <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+            ${
+              currentPage === "forms"
+                ? `<button class="btn btn-primary" onclick="navigateTo('forms')"><i class="fa-solid fa-arrow-left"></i> Back to Forms</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('login')"><i class="fa-solid fa-right-to-bracket"></i> Login to Track</button>`
+                : `<button class="btn btn-primary" onclick="navigateTo('user-dashboard')"><i class="fa-solid fa-chart-line"></i> Go to Dashboard</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('user-submissions')"><i class="fa-solid fa-file-lines"></i> View Submissions</button>`
+            }
+          </div>
+        </div>
+
+        <div class="patent-gform-card patent-gform-card--sheet" style="margin-top:24px;">
+          ${renderUtilityFormSheetBundle()}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (isIndustrialGoogleFlow()) {
+    const currentUser = getCurrentUser();
+    const applicantName =
+      getPartyPrintedName("industrialApplicant") || currentUser.name;
+
+    const newIndustrialSubmission = {
+      id: refNum,
+      type: "Industrial Design",
+      formType: "industrial",
+      title: wizardData.title || "Untitled Industrial Design",
+      applicant: applicantName,
+      department:
+        wizardData.industrialApplicantOrganization ||
+        currentUser.dept ||
+        "Industrial Design Filing",
+      email: wizardData.industrialApplicantEmail || currentUser.email || "",
+      contact: wizardData.industrialApplicantContact || "",
+      status: "Pending",
+      date: new Date().toISOString().split("T")[0],
+      description:
+        wizardData.industrialViewsExplanation ||
+        wizardData.desc ||
+        "Industrial design filing generated through the guided Form 300 workflow.",
+      requirementUploads: { ...ensureRequirementUploads(wizardData) },
+      files: [...(wizardData.files || [])],
+      paymentRequested: false,
+      paymentVerified: false,
+      paymentProofUploaded: false,
+      paymentProofFile: null,
+      frozen: false,
+      formStyle: "IPOPHL Form 300",
+      filingMethod: "Guided Online Form",
+      workType: wizardData.designtype || "",
+      formData: { ...wizardData },
+    };
+
+    syncSubmissionWorkflowState(newIndustrialSubmission);
+    submissions.unshift(newIndustrialSubmission);
+    selectedSubmissionId = refNum;
+
+    const industrialConfirmationTarget =
+      currentPage === "forms"
+        ? document.getElementById("formsPublicContent")
+        : document.getElementById("main-content");
+    if (!industrialConfirmationTarget) return;
+
+    industrialConfirmationTarget.innerHTML = `
+      <div class="patent-confirmation-shell">
+        <div class="confirmation-screen">
+          <div class="check-circle"><i class="fa-solid fa-check"></i></div>
+          <h2>Industrial design form submitted</h2>
+          <p style="color:var(--gray-500)">The Form 300 filing packet was received and is now pending evaluator review. The final preview is shown below.</p>
+          <div class="ref-number">${refNum}</div>
+          <p style="font-size:.85rem;color:var(--gray-400);margin-bottom:24px">Internal tracking reference for this guided submission.</p>
+          <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+            ${
+              currentPage === "forms"
+                ? `<button class="btn btn-primary" onclick="navigateTo('forms')"><i class="fa-solid fa-arrow-left"></i> Back to Forms</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('login')"><i class="fa-solid fa-right-to-bracket"></i> Login to Track</button>`
+                : `<button class="btn btn-primary" onclick="navigateTo('user-dashboard')"><i class="fa-solid fa-chart-line"></i> Go to Dashboard</button>
+                   <button class="btn btn-outline-navy" onclick="navigateTo('user-submissions')"><i class="fa-solid fa-file-lines"></i> View Submissions</button>`
+            }
+          </div>
+        </div>
+
+        <div class="patent-gform-card patent-gform-card--sheet" style="margin-top:24px;">
+          ${renderIndustrialFormSheetBundle()}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const user = getCurrentUser();
+  const requirementUploads = { ...ensureRequirementUploads(wizardData) };
+  const newSubmission = {
+    id: refNum,
+    type: typeMap[currentFormType],
+    formType: currentFormType,
+    title: wizardData.title || `${typeMap[currentFormType]} Submission`,
+    applicant: wizardData.name || user.name,
+    department: wizardData.college || user.dept || "",
+    email: wizardData.email || user.email || "",
+    contact: wizardData.contact || "",
+    status: "Pending",
+    date: new Date().toISOString().split("T")[0],
+    description:
+      wizardData.desc ||
+      wizardData.abstract ||
+      wizardData.colorclaim ||
+      "Newly submitted application.",
+    field: wizardData.field || "",
+    workType: wizardData.worktype || "",
+    markType: wizardData.marktype || "",
+    registrationLane: wizardData.reglane || "",
+    requirementUploads,
+    files: Object.values(requirementUploads),
+    paymentRequested: false,
+    paymentVerified: false,
+    paymentProofUploaded: false,
+    paymentProofFile: null,
+    frozen: false,
+    formData: { ...wizardData },
+  };
+
+  syncSubmissionWorkflowState(newSubmission);
+  submissions.unshift(newSubmission);
+  selectedSubmissionId = refNum;
+  wizardData = {};
+  currentWizardStep = 1;
+
+  document.getElementById("main-content").innerHTML = `
+    <div class="confirmation-screen">
+      <div class="check-circle"><i class="fa-solid fa-check"></i></div>
+      <h2>Application Submitted Successfully</h2>
+      <p style="color:var(--gray-500)">Your ${typeMap[currentFormType]} submission is now pending evaluator review. Payment will only be requested later if needed.</p>
+      <div class="ref-number">${refNum}</div>
+      <p style="font-size:.85rem;color:var(--gray-400);margin-bottom:24px">Keep this reference number for tracking and status updates.</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="navigateTo('user-dashboard')"><i class="fa-solid fa-chart-line"></i> Go to Dashboard</button>
+        <button class="btn btn-outline-navy" onclick="navigateTo('user-submissions')"><i class="fa-solid fa-file-lines"></i> View Submissions</button>
+      </div>
+    </div>
+  `;
+}
+
+function resolveSubmissionWorkflowStageKey(submission, initialKey, storedKey) {
+  if (submission.status === "Approved") return "certificate-released";
+  if (submission.status === "Awaiting Documents") return "technical-review";
+  if (submission.paymentExempt) return "mis-forwarding";
+  if (submission.status === "Payment Requested" || submission.paymentRequested) {
+    if (submission.paymentVerified) return "mis-forwarding";
+    if (submission.paymentProofFile) return "receipt-submitted";
+    return "payment-slip-issued";
+  }
+  if (submission.status === "Validated") return "mis-recording";
+  if (submission.status === "Under Review") return storedKey || "technical-review";
+  return storedKey || initialKey;
+}
+
+function getCopyrightStageKey(submission) {
+  return resolveSubmissionWorkflowStageKey(
+    submission,
+    "author-submission",
+    submission.copyrightStage,
+  );
+}
+
+function getIPOPHLStageKey(submission) {
+  return resolveSubmissionWorkflowStageKey(
+    submission,
+    "inventor-submission",
+    submission.ipophlStage,
+  );
+}
+
+function syncSubmissionWorkflowState(submission) {
+  if (IPOPHL_TYPES.has(submission.type)) {
+    submission.ipophlStage = resolveSubmissionWorkflowStageKey(
+      submission,
+      "inventor-submission",
+      null,
+    );
+    return;
+  }
+
+  if (submission.type === "Copyright") {
+    submission.copyrightStage = resolveSubmissionWorkflowStageKey(
+      submission,
+      "author-submission",
+      null,
+    );
+  }
+}
+
+function getSubmissionPaymentMeta(submission) {
+  if (submission.paymentExempt) {
+    return {
+      theme: "blue",
+      icon: "fa-file-signature",
+      title: "Payment waived",
+      detail: "This submission follows the approved fee-waived route.",
+    };
+  }
+
+  if (!submission.paymentRequested && submission.status !== "Payment Requested") {
+    return {
+      theme: "blue",
+      icon: "fa-circle-info",
+      title: "Payment not requested",
+      detail:
+        "This step stays hidden until the evaluator explicitly requests payment.",
+    };
+  }
+
+  if (submission.paymentVerified) {
+    return {
+      theme: "green",
+      icon: "fa-circle-check",
+      title: "Payment confirmed",
+      detail:
+        `${submission.officialReceiptNumber || "Proof of payment"} has been confirmed for this case.`,
+    };
+  }
+
+  if (submission.paymentProofFile) {
+    return {
+      theme: "blue",
+      icon: "fa-clock",
+      title: "Proof of payment uploaded",
+      detail: `${submission.paymentProofFile.name} is waiting for evaluator confirmation.`,
+    };
+  }
+
+  return {
+    theme: "red",
+    icon: "fa-receipt",
+    title: "Payment requested",
+    detail:
+      "The evaluator requested payment for this application. Upload Proof of Payment to continue.",
+  };
+}
+
+function requestPayment(id) {
+  const submission = submissions.find((entry) => entry.id === id);
+  if (!submission) return;
+  if (!canAdvanceSubmission(submission)) {
+    showToast(`${getRoleMeta().label} cannot request payment for this case.`);
+    return;
+  }
+  if (submission.paymentExempt) {
+    showToast("This submission uses the fee-waived route.");
+    return;
+  }
+
+  submission.paymentRequested = true;
+  submission.paymentVerified = false;
+  submission.paymentProofUploaded = false;
+  submission.paymentProofFile = null;
+  submission.status = "Payment Requested";
+  submission.officialReceiptNumber = "Awaiting proof of payment";
+  syncSubmissionWorkflowState(submission);
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: "Requested Payment",
+    record: submission.id,
+    details: "Requested proof of payment from the applicant.",
+    module: submission.type,
+  });
+  showToast(`Payment requested for ${submission.id}.`);
+  navigateTo("submission-detail");
+}
+
+function togglePaymentStatus(id) {
+  const submission = submissions.find((entry) => entry.id === id);
+  if (!submission) return;
+  if (!canAdvanceSubmission(submission)) {
+    showToast(`${getRoleMeta().label} cannot update payment for this case.`);
+    return;
+  }
+  if (submission.paymentExempt) {
+    showToast("This submission uses the fee-waived route.");
+    return;
+  }
+  if (!submission.paymentRequested && !submission.paymentVerified) {
+    showToast("Payment has not been requested for this case.");
+    return;
+  }
+  if (!submission.paymentVerified && !submission.paymentProofFile) {
+    showToast("Proof of payment has not been uploaded yet.");
+    return;
+  }
+
+  submission.paymentVerified = !submission.paymentVerified;
+  if (submission.paymentVerified) {
+    submission.paymentRequested = false;
+    submission.status = "Validated";
+    submission.officialReceiptNumber =
+      submission.officialReceiptNumber &&
+      !submission.officialReceiptNumber.toLowerCase().includes("awaiting")
+        ? submission.officialReceiptNumber
+        : `Official Receipt #${new Date().getFullYear()}-${String(
+            Math.floor(Math.random() * 9000) + 1000,
+          )}`;
+  } else {
+    submission.paymentRequested = true;
+    submission.status = "Payment Requested";
+    submission.officialReceiptNumber = "Awaiting payment confirmation";
+  }
+
+  syncSubmissionWorkflowState(submission);
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: submission.paymentVerified ? "Confirmed Payment" : "Reopened Payment",
+    record: submission.id,
+    details: submission.paymentVerified
+      ? `Confirmed payment using ${submission.officialReceiptNumber}.`
+      : "Reopened the payment step for additional verification.",
+    module: submission.type,
+  });
+  showToast(`${submission.id} payment status updated.`);
+  navigateTo("submission-detail");
+}
+
+function handleSubmissionPaymentProofUpload(id, input) {
+  const submission = submissions.find((entry) => entry.id === id);
+  if (!submission || !input?.files?.length) return;
+  if (!submission.paymentRequested) {
+    showToast("Payment has not been requested for this case.");
+    return;
+  }
+
+  const file = input.files[0];
+  submission.paymentProofFile = {
+    name: file.name,
+    size: file.size,
+    type: file.type,
+  };
+  submission.paymentProofUploaded = true;
+  submission.paymentVerified = false;
+  submission.officialReceiptNumber = "Awaiting payment confirmation";
+  syncSubmissionWorkflowState(submission);
+  addAuditLog({
+    accountName: getCurrentUser().name,
+    action: "Uploaded Payment Proof",
+    record: submission.id,
+    details: `Uploaded ${file.name} for payment verification.`,
+    module: submission.type,
+  });
+  showToast(`Proof of payment uploaded for ${submission.id}.`);
+  navigateTo("submission-detail");
+}
+
+function renderSubmissionDetail() {
+  const s = submissions.find((sub) => sub.id === selectedSubmissionId);
+  if (!s) return "<p>Submission not found.</p>";
+  if (!getVisibleSubmissions(currentRole).some((sub) => sub.id === s.id)) {
+    return '<div class="detail-panel"><h3>Access Restricted</h3><p>This role cannot open the requested case.</p></div>';
+  }
+
+  const normalizedRole = normalizeRole(currentRole);
+  const formType = getFormTypeKeyFromSubmissionType(s.type);
+  const paymentMeta = getSubmissionPaymentMeta(s);
+  const paymentStyles =
+    paymentMeta.theme === "green"
+      ? {
+          bg: "rgba(22,163,74,0.06)",
+          border: "rgba(22,163,74,0.2)",
+          color: "var(--green)",
+        }
+      : paymentMeta.theme === "blue"
+        ? {
+            bg: "rgba(59,130,246,0.06)",
+            border: "rgba(59,130,246,0.2)",
+            color: "var(--navy)",
+          }
+        : {
+            bg: "rgba(239,68,68,0.06)",
+            border: "rgba(239,68,68,0.2)",
+            color: "var(--red)",
+          };
+  const stageObj =
+    s.type === "Copyright"
+      ? COPYRIGHT_OPERATION_FLOW.find((step) => step.key === getCopyrightStageKey(s))
+      : IPOPHL_TYPES.has(s.type)
+        ? IPOPHL_OPERATION_FLOW.find((step) => step.key === getIPOPHLStageKey(s))
+        : null;
+  const showPaymentUpload =
+    normalizedRole === "applicant" &&
+    s.paymentRequested &&
+    !s.paymentExempt &&
+    !s.paymentVerified;
+  const canRequestPayment =
+    canAdvanceSubmission(s) &&
+    !s.paymentExempt &&
+    !s.paymentRequested &&
+    !["Approved", "Rejected", "Archived", "Cancelled"].includes(s.status);
+  const canConfirmPayment =
+    canAdvanceSubmission(s) &&
+    !s.paymentExempt &&
+    s.paymentRequested &&
+    (s.paymentProofFile || s.paymentVerified);
+  const assignedSpecialist = getAssignedReviewer(s);
+  const canAssignSpecialist =
+    normalizedRole === "superadmin" || normalizedRole === "admin";
+  const specialistOptions = getReviewerUsers()
+    .map(
+      (reviewer) =>
+        `<option value="${reviewer.id}" ${assignedSpecialist?.id === reviewer.id ? "selected" : ""}>${reviewer.name}</option>`,
+    )
+    .join("");
+  const statusOptions = [
+    "Pending",
+    "Under Review",
+    "Validated",
+    "Payment Requested",
+    "Awaiting Documents",
+    "Approved",
+    "Rejected",
+  ];
+
+  return `
+    ${renderBackNav()}
+    <div class="page-header">
+      <h1 style="margin:0">${s.title}</h1>
+      <p style="margin-top:8px">Submission Detail - ${s.id} • Filed ${s.date}</p>
+    </div>
+
+    <div class="detail-layout">
+      <div>
+        <div class="detail-panel">
+          <h3><i class="fa-solid fa-user"></i> Applicant Information</h3>
+          <div class="detail-row"><span class="label">Name</span><span class="value">${s.applicant}</span></div>
+          <div class="detail-row"><span class="label">Email</span><span class="value">${s.email || "N/A"}</span></div>
+          <div class="detail-row"><span class="label">Contact</span><span class="value">${s.contact || "N/A"}</span></div>
+          <div class="detail-row"><span class="label">College / Unit</span><span class="value">${s.department || "N/A"}</span></div>
+        </div>
+
+        <div class="detail-panel" style="margin-top:20px">
+          <h3><i class="fa-solid fa-file-lines"></i> IP Details</h3>
+          <div class="detail-row"><span class="label">Type</span><span class="value">${typeBadge(s.type)}</span></div>
+          <div class="detail-row"><span class="label">Title</span><span class="value">${s.title}</span></div>
+          <div class="detail-row"><span class="label">Description</span><span class="value">${s.description || "N/A"}</span></div>
+          <div class="detail-row"><span class="label">Date Filed</span><span class="value">${s.date}</span></div>
+        </div>
+
+        <div class="detail-panel" style="margin-top:20px">
+          <h3><i class="fa-solid fa-clipboard-check"></i> Required Documents Checklist</h3>
+          <p style="font-size:0.85rem; color:var(--gray-500); margin-bottom:16px;">Applicants can always see the required document checklist and which uploaded files are already on record.</p>
+          ${renderRequirementChecklistPanel(formType, { data: s, compact: true })}
+        </div>
+
+        <div class="detail-panel" style="margin-top:20px">
+          <h3><i class="fa-solid fa-wallet"></i> Documents & Payment</h3>
+          <div style="padding:14px;background:${paymentStyles.bg};border:1px solid ${paymentStyles.border};border-radius:10px;display:flex;align-items:flex-start;gap:12px;">
+            <i class="fa-solid ${paymentMeta.icon}" style="color:${paymentStyles.color};font-size:1.2rem;margin-top:2px"></i>
+            <div>
+              <div style="font-weight:700;font-size:.92rem;color:${paymentStyles.color}">${paymentMeta.title}</div>
+              <div style="font-size:.82rem;color:var(--gray-500);margin-top:4px;line-height:1.5;">${paymentMeta.detail}</div>
+            </div>
+          </div>
+
+          ${
+            showPaymentUpload
+              ? `
+            <div style="margin-top:18px; border:1.5px dashed var(--gold); border-radius:14px; padding:20px; background:rgba(255,127,80,0.04);">
+              <h4 style="font-size:.95rem; color:var(--navy); margin-bottom:6px;">Upload Proof of Payment</h4>
+              <p style="font-size:.82rem; color:var(--gray-500); margin-bottom:14px; line-height:1.6;">This upload field is visible because the evaluator requested payment for this application.</p>
+              <div class="upload-area" onclick="document.getElementById('submissionPaymentInput').click()" style="border-color:var(--gold); background:rgba(255,127,80,0.03); min-height:120px; padding:24px;">
+                <i class="fa-solid fa-file-invoice-dollar" style="color:var(--gold); font-size:1.5rem; margin-bottom:10px;"></i>
+                <p style="font-size:0.9rem; font-weight:600;">${s.paymentProofFile ? "Replace Proof of Payment" : "Upload Proof of Payment"}</p>
+                <p style="font-size:.8rem;margin-top:8px;color:var(--gray-400)">JPG, PNG, or PDF (max 5MB)</p>
+                <input type="file" id="submissionPaymentInput" style="display:none" onchange="handleSubmissionPaymentProofUpload('${s.id}', this)" accept=".jpg,.jpeg,.png,.pdf" />
+              </div>
+              ${
+                s.paymentProofFile
+                  ? `<div style="margin-top:12px; font-size:.82rem; color:var(--gray-600);">${escapeHtml(s.paymentProofFile.name)} - ${(
+                      s.paymentProofFile.size / 1024
+                    ).toFixed(1)} KB</div>`
+                  : ""
+              }
+            </div>
+          `
+              : ""
+          }
+
+          ${
+            normalizedRole !== "applicant" && canConfirmPayment
+              ? `<div class="detail-actions" style="margin-top:16px;">
+                  <button class="btn btn-success btn-sm" onclick="togglePaymentStatus('${s.id}')">
+                    <i class="fa-solid fa-${s.paymentVerified ? "rotate-left" : "check"}"></i> ${s.paymentVerified ? "Reopen Payment" : "Confirm Payment"}
+                  </button>
+                </div>`
+              : ""
+          }
+        </div>
+      </div>
+
+      <div>
+        <div class="detail-panel">
+          <h3><i class="fa-solid fa-user-doctor"></i> Specialist Assignment</h3>
+          <div class="detail-row"><span class="label">Current Specialist</span><span class="value">${assignedSpecialist ? assignedSpecialist.name : "Unassigned"}</span></div>
+          <div class="detail-row"><span class="label">Notification Status</span><span class="value">${assignedSpecialist ? "Ready for specialist queue" : "No specialist assigned"}</span></div>
+          ${
+            canAssignSpecialist
+              ? specialistOptions
+                ? `<div class="form-group" style="margin-top:16px;">
+                    <label>Assign Specialist</label>
+                    <select id="specialistAssignmentSelect">${specialistOptions}</select>
+                  </div>
+                  <div class="detail-actions">
+                    <button class="btn btn-primary btn-sm" onclick="assignEvaluator('${s.id}', document.getElementById('specialistAssignmentSelect').value)">
+                      <i class="fa-solid fa-user-check"></i> Save Assignment
+                    </button>
+                    ${
+                      assignedSpecialist
+                        ? `<button class="btn btn-outline-danger btn-sm" onclick="assignEvaluator('${s.id}', '')">
+                            <i class="fa-solid fa-user-minus"></i> Remove
+                          </button>`
+                        : ""
+                    }
+                  </div>`
+                : `<p style="font-size:.85rem;color:var(--gray-500);margin-top:12px;">No active specialists are currently available for assignment.</p>`
+              : `<p style="font-size:.85rem;color:var(--gray-500);margin-top:12px;">Once assigned by Admin, this case appears in the specialist's notification panel and assigned-case queue.</p>`
+          }
+        </div>
+
+        <div class="detail-panel">
+          <h3><i class="fa-solid fa-circle-info"></i> Status</h3>
+          <div style="margin-bottom:16px">${statusBadge(s.status)}</div>
+          <div style="padding:16px; background:var(--gray-50); border:1px solid var(--gray-100); border-radius:12px; margin-bottom:16px;">
+            <div style="font-size:.78rem; font-weight:700; color:var(--gray-500); text-transform:uppercase; letter-spacing:.08em; margin-bottom:10px;">Submission Progress</div>
+            ${renderApplicantStatusLegend(s.status)}
+          </div>
+          ${
+            stageObj
+              ? `<div style="padding:12px 14px; background:rgba(59,130,246,0.06); border:1px solid rgba(59,130,246,0.18); border-radius:10px; margin-bottom:16px;">
+                  <div style="font-size:.78rem; font-weight:700; color:#1d4ed8; text-transform:uppercase; letter-spacing:.08em;">Current Workflow Step</div>
+                  <div style="font-size:.95rem; font-weight:700; color:var(--navy); margin-top:4px;">Step ${stageObj.step}: ${stageObj.title}</div>
+                  <div style="font-size:.8rem; color:var(--gray-500); margin-top:4px;">${stageObj.owner} - ${stageObj.lane}</div>
+                </div>`
+              : ""
+          }
+
+          ${
+            canAdvanceSubmission(s)
+              ? `<label class="form-group" style="margin-bottom:12px">
+                  <span style="font-size:.85rem;font-weight:600;display:block;margin-bottom:6px">Update Status</span>
+                  <select onchange="changeStatus('${s.id}', this.value)" style="width:100%">
+                    ${statusOptions
+                      .map(
+                        (status) =>
+                          `<option value="${status}" ${s.status === status ? "selected" : ""}>${status}</option>`,
+                      )
+                      .join("")}
+                    ${canArchiveSubmission() ? `<option value="Archived" ${s.status === "Archived" ? "selected" : ""}>Archived</option>` : ""}
+                  </select>
+                </label>`
+              : ""
+          }
+
+          ${
+            canAdvanceSubmission(s)
+              ? `<div class="detail-actions">
+                  <button class="btn btn-secondary btn-sm" onclick="changeStatus('${s.id}','Under Review')"><i class="fa-solid fa-magnifying-glass"></i> Start Review</button>
+                  <button class="btn btn-success btn-sm" onclick="changeStatus('${s.id}','Validated')"><i class="fa-solid fa-check"></i> Validate</button>
+                  ${canRequestPayment ? `<button class="btn btn-primary btn-sm" onclick="requestPayment('${s.id}')"><i class="fa-solid fa-receipt"></i> Request Payment</button>` : ""}
+                  <button class="btn btn-secondary btn-sm" onclick="requestDocs('${s.id}')"><i class="fa-solid fa-file-circle-plus"></i> Request Docs</button>
+                  <button class="btn btn-danger btn-sm" onclick="changeStatus('${s.id}','Rejected')"><i class="fa-solid fa-xmark"></i> Reject</button>
+                </div>`
+              : ""
+          }
+        </div>
+
+        <div class="detail-panel" style="margin-top:20px">
+          <h3><i class="fa-solid fa-timeline"></i> Activity Timeline</h3>
+          ${
+            s.type === "Copyright"
+              ? renderCopyrightOperationTimeline(s)
+              : IPOPHL_TYPES.has(s.type)
+                ? renderIPOPHLOperationTimeline(s)
+                : "<p style='color:var(--gray-500)'>No workflow timeline available.</p>"
+          }
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function getStatusCounts() {
+  const visible = getVisibleSubmissions("applicant");
+  const counts = {
+    All: visible.length,
+    Pending: 0,
+    "Under Review": 0,
+    Validated: 0,
+    "Payment Requested": 0,
+    Approved: 0,
+    Rejected: 0,
+    "Awaiting Documents": 0,
+    Draft: 0,
+    ActionRequired: 0,
+  };
+
+  visible.forEach((s) => {
+    if (counts[s.status] !== undefined) counts[s.status]++;
+    if (s.status === "Awaiting Documents" || s.status === "Payment Requested") {
+      counts.ActionRequired++;
+    }
+  });
+
+  return counts;
+}
+
+function renderUserSubmissions() {
+  const counts = getStatusCounts();
+  const statuses = [
+    { id: "All", label: "All" },
+    { id: "Pending", label: "Pending" },
+    { id: "Under Review", label: "Reviewing" },
+    { id: "Validated", label: "Validated" },
+    { id: "Payment Requested", label: "Payment Requested" },
+    { id: "Approved", label: "Approved" },
+    { id: "Rejected", label: "Rejected" },
+    { id: "ActionRequired", label: "Action Needed" },
+    { id: "Draft", label: "Saved Draft" },
+  ];
+
+  return `
+    ${renderBackNav()}
+    <div class="page-header">
+      <h1>My IP Applications</h1>
+      <p>Manage and track your innovations through the university's filing pipeline.</p>
+    </div>
+
+    <div class="user-controls-bar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:20px; flex-wrap:wrap; background:white; padding:16px 20px; border-radius:12px; border:1px solid var(--gray-100);">
+      <div style="display:flex; gap:12px; align-items:center; flex:1; flex-wrap:wrap;">
+        <div class="search-box" style="max-width:300px; width:100%; position:relative;">
+          <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--gray-400);"></i>
+          <input type="text" id="userSearchInput" placeholder="Search title or ID..." value="${userSearchQuery}" oninput="userSearchQuery=this.value; renderUserSubmissionsTable()" style="padding-left:42px; width:100%; height:42px; border-radius:10px; border:1.5px solid var(--gray-200); outline:none;">
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px;">
+          <select id="userPeriodSelect" onchange="userPeriod=this.value; renderUserSubmissionsTable()" style="height:42px; border-radius:10px; border:1.5px solid var(--gray-200); padding:0 12px; font-weight:600; color:var(--navy); outline:none; background:var(--gray-50);">
+            <option value="All" ${userPeriod === "All" ? "selected" : ""}>All Time</option>
+            <option value="Recent" ${userPeriod === "Recent" ? "selected" : ""}>Recent (30 Days)</option>
+            <option value="ThisYear" ${userPeriod === "ThisYear" ? "selected" : ""}>This Year</option>
+            <option value="Custom" ${userPeriod === "Custom" ? "selected" : ""}>Custom Range...</option>
+          </select>
+
+          <div id="customDateRange" style="display:${userPeriod === "Custom" ? "flex" : "none"}; align-items:center; gap:8px; background:white; padding:0 12px; border:1.5px solid var(--gold-light); border-radius:10px; height:42px;">
+            <span style="font-size:0.7rem; font-weight:700; color:var(--gray-400); text-transform:uppercase;">From:</span>
+            <input type="date" id="dateFrom" style="border:none; background:none; font-size:0.8rem; font-weight:600; color:var(--navy); outline:none;" onchange="renderUserSubmissionsTable()">
+            <span style="font-size:0.7rem; font-weight:700; color:var(--gray-400); text-transform:uppercase;">To:</span>
+            <input type="date" id="dateTo" style="border:none; background:none; font-size:0.8rem; font-weight:600; color:var(--navy); outline:none;" onchange="renderUserSubmissionsTable()">
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:12px;">
+        <select class="filter-select" onchange="userFilterType=this.value; renderUserSubmissionsTable()" style="height:42px; border-radius:10px; border:1.5px solid var(--gray-200); padding:0 12px; font-weight:600; color:var(--navy); outline:none;">
+          <option value="All" ${userFilterType === "All" ? "selected" : ""}>All IP Types</option>
+          <option value="Patent" ${userFilterType === "Patent" ? "selected" : ""}>Patent</option>
+          <option value="Trademark" ${userFilterType === "Trademark" ? "selected" : ""}>Trademark</option>
+          <option value="Copyright" ${userFilterType === "Copyright" ? "selected" : ""}>Copyright</option>
+          <option value="Utility Model" ${userFilterType === "Utility Model" ? "selected" : ""}>Utility Model</option>
+          <option value="Industrial Design" ${userFilterType === "Industrial Design" ? "selected" : ""}>Industrial Design</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="status-hub-container">
+      <div class="status-hub-bar">
+        ${statuses
+          .map(
+            (st) => `
+              <div class="status-tab ${userFilterStatus === st.id ? "active" : ""}" onclick="filterUserStatus('${st.id}')">
+                ${st.label} <span class="tab-count">${counts[st.id] || 0}</span>
+              </div>
+            `,
+          )
+          .join("")}
+      </div>
+    </div>
+
+    <div id="userSubmissionsList">
+      ${renderUserSubmissionsTable()}
+    </div>
+  `;
+}
+
+// ===== INIT =====
+document.addEventListener("DOMContentLoaded", () => {
+  if (currentRole === "applicant" && isLoggedIn) {
+    navigateTo("user-dashboard");
+  } else if (isLoggedIn) {
+    navigateTo("admin-dashboard");
+  } else {
+    navigateTo("landing");
+  }
+});
